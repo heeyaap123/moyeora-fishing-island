@@ -1,6 +1,6 @@
 {
-  "serverUrl": "wss://moyeora-fishing-island.onrender.com/ws",
-  "healthUrl": "https://moyeora-fishing-island.onrender.com/health",
+  "serverUrl": "wss://moyeora-fishing-island-server.onrender.com/ws",
+  "healthUrl": "https://moyeora-fishing-island-server.onrender.com/health",
   "useLocalServer": false,
   "localServerPort": 8080,
   "autoStartLocalServer": false,

@@ -5,7 +5,7 @@
    · 접속자 / 낚시 대회 / 1:1 안전 거래 UI · 전설 포획 4개 섬 전체 알림
    · 솔로(slot==='solo')에서는 어떤 함수도 서버를 건드리지 않는다
    ============================================================ */
-const DEFAULT_SERVER_URL = 'wss://moyeora-fishing-island.onrender.com/ws';
+const DEFAULT_SERVER_URL = 'wss://moyeora-fishing-island-server.onrender.com/ws';
 const MULTI_NICK_KEY = 'moyeora-v3-multi-nick';
 const MULTI_SRV_KEY = 'moyeora-v3-multi-server';
 const ONLINE_TAB = { cur: 'players' };     // 'players' | 'tour'
