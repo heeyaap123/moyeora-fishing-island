@@ -51,6 +51,8 @@ class PlayerStore {
     this.supabaseEnabled = !!(this.supabaseUrl && this.supabaseKey);
     this.lastRemoteAt = 0;
     this.lastRemoteOk = null;   // null = 아직 없음 · true/false = 마지막 원격 쓰기 성공 여부
+    this.lastRemoteStatus = null;
+    this.lastLoadStatus = null;
   }
 
   /* ---------------- v1.1: Supabase REST (zero-dependency fetch) ---------------- */
@@ -72,10 +74,12 @@ class PlayerStore {
     try {
       const res = await fetch(url, { method: 'GET', headers: this._sbHeaders({ Accept: 'application/json' }) });
       if (!res.ok) {
+        this.lastLoadStatus = res.status;
         let body = ''; try { body = await res.text(); } catch (e) { }
         this.log(`[storage] supabase load 실패: HTTP ${res.status}${body ? ' ' + body.slice(0, 160) : ''}`);
         return { ok: false, status: res.status };
       }
+      this.lastLoadStatus = res.status;
       let rows;
       try { rows = await res.json(); } catch (e) { rows = null; }
       const row = Array.isArray(rows) ? rows[0] : (rows && typeof rows === 'object' ? rows : null);
@@ -123,6 +127,7 @@ class PlayerStore {
         }),
         body,
       });
+      this.lastRemoteStatus = res.status;
       if (!res.ok) {
         let t = ''; try { t = await res.text(); } catch (e) { }
         this.lastRemoteOk = false;
@@ -271,6 +276,8 @@ class PlayerStore {
       lastSavedAt: this.lastSavedAt,
       lastRemoteAt: this.lastRemoteAt,
       lastRemoteOk: this.lastRemoteOk,
+      lastRemoteStatus: this.lastRemoteStatus,
+      lastLoadStatus: this.lastLoadStatus,
       loadedFrom: this.lastLoadSource,
     };
   }

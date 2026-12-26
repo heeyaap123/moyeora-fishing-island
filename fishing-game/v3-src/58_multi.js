@@ -87,7 +87,8 @@ async function connectMulti(nickRaw, look) {
   }
   const url = resolveServerUrl();
   const useLook = normalizeLook(look || (S && S.look) || DEFAULT_LOOK);
-  MULTI_LAST = { nick: nick, look: useLook };
+  const fromCreate = (R.screen === 'create');
+  MULTI_LAST = { nick: nick, look: useLook, fromCreate: fromCreate };
   if (net) { try { net.disconnect(); } catch (e) { } net = null; }
   multiConnecting = true; multiErr = '';
   setMultiBusy(true, '멀티 서버에 접속 중이에요…');
@@ -133,7 +134,13 @@ function startMultiSession(welcome, n) {
   S.nick = you.nick || MULTI_LAST && MULTI_LAST.nick || '낚시꾼';
   netFn().applySaveToState(welcome.save, S);
   S.slot = 'multi';
-  S.look = normalizeLook(S.look);
+  // v1.1.1: 캐릭터 꾸미기 화면에서 골라 온 외형은 서버의 기본값/이전 값으로 덮어쓰지 않고 그대로 입장 + 서버 동기화
+  if (MULTI_LAST && MULTI_LAST.fromCreate && MULTI_LAST.look) {
+    S.look = normalizeLook(MULTI_LAST.look);
+    if (n && n.setLook) n.setLook(netFn().lookFromState(S));
+  } else {
+    S.look = normalizeLook(S.look);
+  }
   // 서버 세이브에 진행 기록이 있으면 튜토리얼은 건너뜀 (새 계정은 박씨 할아버지 튜토리얼부터)
   if (S.equip.rod || (S.counters && S.counters.caught > 0)) S.tut = { step: 4, done: true };
   ensureQuests();
