@@ -1,0 +1,29 @@
+# Render Blueprint — 모여라 낚시의 섬 멀티 서버 (무료 플랜)
+# 저장소 루트에 두고 Render 대시보드 → New → Blueprint 로 연결하면 자동 생성됩니다.
+# (수동 생성도 동일: Root Directory = fishing-game/server, Build = npm ci --omit=dev, Start = npm start, Health = /health)
+#
+# ⚠️ 무료 플랜 주의
+#   · 15분간 접속이 없으면 잠들고, 첫 접속 시 30~60초 정도 깨어나는 시간이 걸립니다.
+#     → PC 앱(main.js)이 시작 시 /health 핑으로 미리 깨웁니다 (fishingDesktop.pingServer()).
+#   · 무료 인스턴스 디스크는 임시 저장소라 재배포/재시작 시 data/players.json 이 초기화됩니다.
+#     캐릭터를 영구 보존하려면 유료 Disk 를 /var/data 에 연결하고 환경변수 DATA_DIR=/var/data 를 추가하세요.
+services:
+  - type: web
+    name: moyeora-fishing-island-server
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: fishing-game/server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: MAX_PLAYERS
+        value: "16"
+      # - key: DATA_DIR
+      #   value: /var/data        # 유료 Disk 연결 시에만 주석 해제
+      # - key: AUTO_SAVE_MS
+      #   value: "1800000"        # 30분 (기본값)

@@ -1,0 +1,74 @@
+{
+  "name": "moyeora-fishing-island-desktop",
+  "productName": "모여라 낚시의 섬",
+  "version": "1.0.0",
+  "description": "모여라 낚시의 섬 — PC(Windows) 데스크톱 래퍼 (Electron) · 16인 멀티 서버 자동 연결",
+  "main": "main.js",
+  "author": "heeyaap",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prepare-web": "node scripts/prepare-web.js",
+    "start": "electron .",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.heeyaap.moyeora.fishingisland",
+    "productName": "모여라 낚시의 섬",
+    "copyright": "© 2026 heeyaap",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.json",
+      "web/index.html",
+      "build/icon.ico",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "config.json",
+        "to": "config.json"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "portable": {
+      "artifactName": "MoyeoraFishingIsland-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "MoyeoraFishingIsland-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "모여라 낚시의 섬",
+      "unicode": true
+    }
+  }
+}

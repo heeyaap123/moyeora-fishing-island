@@ -1,0 +1,19 @@
+{
+  "name": "moyeora-fishing-island-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "모여라 낚시의 섬 — 최대 16인 상시 멀티플레이 실시간 WebSocket 서버 (Node.js + ws + 원자적 JSON 저장)",
+  "main": "server.js",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test_multi.js",
+    "gen-data": "node tools/gen-fish-data.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

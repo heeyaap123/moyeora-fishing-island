@@ -1,0 +1,15 @@
+{
+  "serverUrl": "wss://moyeora-fishing-island.onrender.com/ws",
+  "healthUrl": "https://moyeora-fishing-island.onrender.com/health",
+  "useLocalServer": false,
+  "localServerPort": 8080,
+  "autoStartLocalServer": false,
+  "webFile": "web/index.html",
+  "width": 1280,
+  "height": 800,
+  "minWidth": 960,
+  "minHeight": 600,
+  "fullscreen": false,
+  "devTools": false,
+  "wakeTimeoutMs": 75000
+}
