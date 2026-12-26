@@ -1,0 +1,95 @@
+name: Build Windows EXE (모여라 낚시의 섬)
+
+# ─────────────────────────────────────────────────────────────
+# 원클릭 Windows .exe 빌드 (서명 없는 portable + NSIS 설치본)
+# · Actions 탭 → 이 워크플로 → "Run workflow" (수동 실행)
+# · 또는 태그 푸시: git tag v1.0.0 && git push origin v1.0.0 → 빌드 + GitHub Release 첨부
+# 산출물: Actions 실행 결과의 Artifacts 탭 → moyeora-fishing-island-windows
+# · MoyeoraFishingIsland-<버전>-portable.exe (설치 없이 더블클릭 실행)
+# · MoyeoraFishingIsland-<버전>-setup.exe (NSIS 설치 마법사)
+# ※ 코드 서명 인증서가 없어 Windows SmartScreen 에서 "추가 정보 → 실행" 안내가 뜰 수 있음.
+# ─────────────────────────────────────────────────────────────
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: "앱 버전 (비우면 desktop/package.json 값 사용)"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # 태그 푸시 시 GitHub Release 첨부용
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fishing-game/desktop/package-lock.json
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 1) v3-src + v3-assets → 단일 오프라인 HTML (miniapps/fishing-island-v3/index.html)
+      - name: Build standalone game HTML
+        run: python fishing-game/tools/build_v3.py
+
+      # 2) Electron 래퍼 준비: web/index.html 복사 + 아이콘 동기화
+      - name: Prepare desktop web bundle
+        working-directory: fishing-game/desktop
+        run: | npm ci --no-audit --no-fund npm run prepare-web
+
+      - name: Set app version (optional)
+        if: ${{ inputs.app_version != '' }}
+        working-directory: fishing-game/desktop
+        run: npm version ${{ inputs.app_version }} --no-git-tag-version --allow-same-version
+
+      # 3) electron-builder → Windows x64 portable + NSIS 설치본 (서명 없음)
+      - name: Build Windows .exe (electron-builder)
+        working-directory: fishing-game/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: List build output
+        run: Get-ChildItem -Path fishing-game/desktop/dist -File | Select-Object Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: moyeora-fishing-island-windows
+          path: fishing-game/desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # 태그(v*) 푸시일 때만: GitHub Release 에 exe 첨부
+      - name: Attach EXEs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: fishing-game/desktop/dist/*.exe
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+맨위로
+이전메일 읽기
