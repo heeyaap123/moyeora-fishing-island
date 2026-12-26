@@ -654,8 +654,9 @@ function cancelCast(silent) {
 }
 function rollCatch(zone, baitId) {
   const b = BAITS[baitId] || BAITS.basic; const st = calcStats();
-  // v1.2.0: 전설 0.002% (0.00002) · 신화 0.0001% (0.000001, 4섬 한정) 엄격 고정
-  const LEGEND_P = 0.00002;
+  // v1.2.1: 보물 상자 3% · 신화 0.0001%(4섬 한정) 고정, 전설은 미끼별 상승 (기본 0.002% / 중급 0.01% / 고급 1% / 황금 5%)
+  const LEGEND_BY_BAIT = { basic: 0.00002, mid: 0.0001, high: 0.01, golden: 0.05 };
+  const LEGEND_P = LEGEND_BY_BAIT[baitId] !== undefined ? LEGEND_BY_BAIT[baitId] : 0.00002;
   const MYTHIC_P = 0.000001;
   const hasMythic = FISH.some((f) => f.g === 'mythic' && (f.is || 0) === (S.island || 0));
   let gk = null;

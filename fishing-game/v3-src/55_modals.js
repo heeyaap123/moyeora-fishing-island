@@ -156,7 +156,7 @@ function slotItemHTML(it, i, compact) {
     return '<div class="si-fish"><img src="' + SRC.img['fish_' + it.sp] + '" alt=""><div class="si-name g-' + it.grade + '">' + f.n + '</div><div class="si-info">' + it.cm + 'cm · ' + kgText(it.kg) + 'kg</div></div>';
   }
   if (it.k === 'bait') return '<div class="si-stack"><img src="' + SRC.img['bait_' + BAIT_IDS.indexOf(it.id)] + '" alt=""><div class="si-name">' + BAITS[it.id].name + '</div><div class="si-qty">×' + it.qty + '</div></div>';
-  if (it.k === 'trash') return '<div class="si-stack"><img class="si-trash-px" src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 shape-rendering=%27crispEdges%27%3E%3Crect x=%274%27 y=%273%27 width=%278%27 height=%2710%27 fill=%27%23607d8b%27/%3E%3Crect x=%273%27 y=%273%27 width=%2710%27 height=%271%27 fill=%27%23263238%27/%3E%3Crect x=%273%27 y=%2713%27 width=%2710%27 height=%271%27 fill=%27%23263238%27/%3E%3Crect x=%273%27 y=%274%27 width=%271%27 height=%279%27 fill=%27%23263238%27/%3E%3Crect x=%2712%27 y=%274%27 width=%271%27 height=%279%27 fill=%27%23263238%27/%3E%3Crect x=%275%27 y=%275%27 width=%276%27 height=%274%27 fill=%27%23cfd8dc%27/%3E%3Crect x=%276%27 y=%276%27 width=%274%27 height=%272%27 fill=%27%234fc3f7%27/%3E%3Crect x=%274%27 y=%2710%27 width=%278%27 height=%272%27 fill=%27%23455a64%27/%3E%3Crect x=%275%27 y=%272%27 width=%273%27 height=%271%27 fill=%27%2390a4ae%27/%3E%3Crect x=%276%27 y=%271%27 width=%272%27 height=%271%27 fill=%27%2337474f%27/%3E%3Crect x=%277%27 y=%278%27 width=%272%27 height=%271%27 fill=%27%2390a4ae%27/%3E%3C/svg%3E" alt="쓰레기"><div class="si-name">해변 쓰레기</div><div class="si-qty">×' + it.qty + '</div></div>';
+  if (it.k === 'trash') return '<div class="si-stack"><img class="si-trash-px" src="' + (SRC.img['trash_bag'] || '') + '" alt="쓰레기"><div class="si-name">해변 쓰레기</div><div class="si-qty">×' + it.qty + '</div></div>';
   return '';
 }
 function invBagStageHTML() {
@@ -185,16 +185,11 @@ function invBagStageHTML() {
   // 캐릭터 미리보기 캔버스
   const cp = I.charPic;
   h += '<canvas id="inv-char" width="' + (cp[2] - cp[0]) + '" height="' + (cp[3] - cp[1]) + '" style="left:' + cp[0] + 'px;top:' + cp[1] + 'px;width:' + (cp[2] - cp[0]) + 'px;height:' + (cp[3] - cp[1]) + 'px"></canvas>';
-  // 장비 슬롯 6개(읽기 전용): 모자·상의·하의·신발 (실제 파츠 도트) + 팔찌·목걸이 (픽셀아트)
+  // 장비 슬롯 4개(읽기 전용): 모자·상의·하의·신발 (팔찌·목걸이 전면 삭제)
   invEquipDefs().forEach((d) => {
     const a = d.rect;
     h += '<div class="inv-acc inv-eq inv-ro' + (d.on ? ' on' : '') + '" data-eq="' + d.k + '" data-ro="1" style="left:' + a[0] + 'px;top:' + a[1] + 'px;width:' + (a[2] - a[0]) + 'px;height:' + (a[3] - a[1]) + 'px" title="' + d.label + ' (꼬까 옷장에서 변경)">' +
       '<img class="inv-eq-img' + (d.sil ? ' sil-img' : '') + '" src="' + d.img + '" alt=""><span class="inv-eq-name">' + d.name + '</span></div>';
-  });
-  ['bracelet', 'necklace'].forEach((slot, i) => {
-    const a = I.acc[i]; const id = S.equip[slot]; const acc = id ? ACCS[id] : null;
-    h += '<div class="inv-acc inv-ro' + (acc ? ' on' : '') + '" data-acc="' + slot + '" data-ro="1" style="left:' + a[0] + 'px;top:' + a[1] + 'px;width:' + (a[2] - a[0]) + 'px;height:' + (a[3] - a[1]) + 'px" title="' + (slot === 'bracelet' ? '팔찌' : '목걸이') + ' (꼬까 옷장에서 변경)">' +
-      '<img class="inv-acc-img' + (acc ? '' : ' sil-img') + '" src="' + accIconURL(slot, id) + '" alt=""><span class="inv-acc-name">' + (acc ? acc.name : (slot === 'bracelet' ? '팔찌' : '목걸이')) + '</span></div>';
   });
   // 장비 아이콘 라벨 (기본 차림)
   // 스탯 패널
@@ -219,11 +214,7 @@ function invBagMobileHTML() {
   h += '<div class="invm-rope thin"></div>';
   h += '<div class="invm-lower">' +
     '<div class="invm-eqcol">' + invEquipDefs().map((d) => '<div class="invm-eq invm-eq-' + d.k + ' inv-ro' + (d.on ? ' on' : '') + '" data-eq="' + d.k + '" data-ro="1"><img class="invm-eq-img' + (d.sil ? ' sil-img' : '') + '" src="' + d.img + '" alt=""><span class="invm-eq-name">' + d.name + '</span></div>').join('') + '</div>' +
-    '<div class="invm-frame"><canvas id="inv-char" width="150" height="168"></canvas></div>' +
-    '<div class="invm-accs">' +
-    '<div class="invm-acc inv-ro' + (S.equip.bracelet ? ' on' : '') + '" data-acc="bracelet" data-ro="1"><img class="invm-acc-img' + (S.equip.bracelet ? '' : ' sil-img') + '" src="' + accIconURL('bracelet', S.equip.bracelet) + '" alt=""><span>' + (S.equip.bracelet ? ACCS[S.equip.bracelet].name : '팔찌') + '</span></div>' +
-    '<div class="invm-acc inv-ro' + (S.equip.necklace ? ' on' : '') + '" data-acc="necklace" data-ro="1"><img class="invm-acc-img' + (S.equip.necklace ? '' : ' sil-img') + '" src="' + accIconURL('necklace', S.equip.necklace) + '" alt=""><span>' + (S.equip.necklace ? ACCS[S.equip.necklace].name : '목걸이') + '</span></div>' +
-    '</div></div>';
+    '<div class="invm-frame"><canvas id="inv-char" width="150" height="168"></canvas></div></div>';
   h += '<div class="invm-stats">' + statsPanelHTML() + '</div>';
   h += '</div>';
   return h;
@@ -424,7 +415,7 @@ function questHTML() {
 }
 function achHTML() {
   const got = ACHS.filter((a) => S.ach[a.id]).length;
-  let h = '<div class="dex-head"><span class="dex-title">업적</span><span class="dex-count">달성 ' + got + ' / ' + ACHS.length + '</span><span class="dex-total">보상: 팔찌 · 목걸이</span></div>';
+  let h = '<div class="dex-head"><span class="dex-title">업적</span><span class="dex-count">달성 ' + got + ' / ' + ACHS.length + '</span><span class="dex-total">보상: 의상 · 코인</span></div>';
   h += '<div class="ach-list">';
   for (const a of ACHS) {
     const p = clamp(Math.min(achProgress(a.id), a.goal) / a.goal, 0, 1) * 100;

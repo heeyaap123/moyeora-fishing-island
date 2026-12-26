@@ -676,9 +676,9 @@ function bindStaticUI() {
   const inp = $('#create-nick');
   inp.addEventListener('input', () => updateCreateName(inp.value));
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmCreate(); } e.stopPropagation(); });
-  $('#hud-btn-bag').onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) { INV_TAB = 'bag'; INV_PAGE = 0; INV_PICK = null; openModal('bag'); } };
-  $('#hud-btn-set').onclick = () => { if (R.started && !R.modal && !R.curtain) openModal('settings'); };
-  $('#hud-btn-save').onclick = () => { if (R.started) writeSave(); };
+  const _bb = $('#hud-btn-bag'); if (_bb) _bb.onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) { INV_TAB = 'bag'; INV_PAGE = 0; INV_PICK = null; openModal('bag'); } };
+  const _bs = $('#hud-btn-set'); if (_bs) _bs.onclick = () => { if (R.started && !R.modal && !R.curtain) openModal('settings'); };
+  const _bv = $('#hud-btn-save'); if (_bv) _bv.onclick = () => { if (R.started) writeSave(); };
   // v1.1: 전체화면 토글 버튼 (HUD ⛶) + 상태 동기화(ESC 등으로 브라우저가 빠져나올 때 포함)
   const fsb = $('#hud-btn-fs'); if (fsb) fsb.onclick = () => { toggleFullscreen(); };
   const onFsSync = () => { updateFullscreenButtons(); resizeCanvas(); setTimeout(resizeCanvas, 80); setTimeout(resizeCanvas, 240); };

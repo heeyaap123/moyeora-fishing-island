@@ -27,10 +27,10 @@ const GRADES = {
 
 /* ---------------- 미끼 4종 (등급 확률 합 100%) ---------------- */
 const BAITS = {
-  basic: { id: 'basic', name: '기본 미끼', maxCm: 22, unitPrice: 3, weights: [85, 12, 2.7, 0.3], col: '#f08a9a', desc: '최대 22cm · 가성비 입문용' },
-  mid: { id: 'mid', name: '중급 미끼', maxCm: 50, unitPrice: 12, weights: [70, 21, 7.5, 1.5], col: '#f2c14e', desc: '최대 50cm · 희귀 확률 ↑' },
-  high: { id: 'high', name: '고급 미끼', maxCm: 100, unitPrice: 40, weights: [55, 26, 15, 4], col: '#b07be0', desc: '최대 100cm · 레어·전설 ↑' },
-  golden: { id: 'golden', name: '황금 미끼', maxCm: 9999, unitPrice: 180, weights: [38, 29, 23, 10], col: '#ffd452', desc: '100cm+ · 전설 10%' },
+  basic: { id: 'basic', name: '기본 미끼', maxCm: 22, unitPrice: 3, weights: [85, 12, 2.7, 0.3], col: '#f08a9a', desc: '최대 22cm · 전설 0.002% · 보물 3%' },
+  mid: { id: 'mid', name: '중급 미끼', maxCm: 50, unitPrice: 12, weights: [70, 21, 7.5, 1.5], col: '#f2c14e', desc: '최대 50cm · 전설 0.01% · 보물 3%' },
+  high: { id: 'high', name: '고급 미끼', maxCm: 100, unitPrice: 40, weights: [55, 26, 15, 4], col: '#b07be0', desc: '최대 100cm · 전설 1% · 보물 3%' },
+  golden: { id: 'golden', name: '황금 미끼', maxCm: 9999, unitPrice: 180, weights: [38, 29, 23, 10], col: '#ffd452', desc: '100cm+ · 전설 5% · 보물 3%' },
 };
 const BAIT_IDS = ['basic', 'mid', 'high', 'golden'];
 

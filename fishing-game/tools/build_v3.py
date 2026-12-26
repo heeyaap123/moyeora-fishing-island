@@ -19,12 +19,12 @@ OUT_DIR = ROOT / "miniapps" / "fishing-island-v3"
 OUT = OUT_DIR / "index.html"
 
 ASSET_FILES = [
-    "map_q.png", "map2_q.png", "map3_q.png", "map4_q.png", "titlebg_q.png", "logo.png", "invframe.png",
+    "map_q.png", "map2_q.png", "map3_q.png", "map4_q.png", "titlebg_q.png", "logo.png", "invframe.png", "trash_bag.png",
     "rod_0.png", "rod_1.png", "rod_2.png", "rod_3.png", "rod_4.png", "rod_5.png", "rod_6.png",
     "bait_0.png", "bait_1.png", "bait_2.png", "bait_3.png",
     "lamp_fg.png",
 ] + [f"npc_{i}.png" for i in range(19)] + [f"portrait_{i}.png" for i in range(19)] \
-  + [f"fish_{i}.png" for i in range(104)] + [f"ch_{g}{i}.png" for g in "mf" for i in range(5)] + [f"ch_{g}{i}z.png" for g in "mf" for i in range(5)] \
+  + [f"fish_{i}.png" for i in range(265)] + [f"ch_{g}{i}.png" for g in "mf" for i in range(5)] + [f"ch_{g}{i}z.png" for g in "mf" for i in range(5)] \
   + sorted(p.name for p in ASSETS.glob("of_*.png")) + sorted(p.name for p in ASSETS.glob("hair_*.png")) + sorted(p.name for p in ASSETS.glob("hat_*.png")) \
   + sorted(p.name for p in ASSETS.glob("part_*.png"))
 
@@ -47,6 +47,25 @@ def main() -> int:
             return 1
         key = fn[:-4]
         imgs[key] = data_url(p)
+
+    # v7 clean full-outfit HQ 4-direction sets (26 PNGs: zero HSV/diff/cutout!)
+    v7_dir = ASSETS / "v7_sets"
+    if v7_dir.exists():
+        for p in sorted(v7_dir.glob("*.png")):
+            imgs["v7_" + p.stem] = data_url(p)
+
+    # v5 paper-doll layers (234 PNGs under v3-assets/v5/) + pixel accessory icons (8 PNGs under v3-assets/v5_acc/)
+    v5_dir = ASSETS / "v5"
+    if v5_dir.exists():
+        for p in sorted(v5_dir.rglob("*.png")):
+            rel = p.relative_to(v5_dir).with_suffix("")
+            key = "v5_" + "_".join(rel.parts)
+            imgs[key] = data_url(p)
+    v5_acc_dir = ASSETS / "v5_acc"
+    if v5_acc_dir.exists():
+        for p in sorted(v5_acc_dir.glob("*.png")):
+            key = "v5acc_" + p.stem
+            imgs[key] = data_url(p)
 
     font_url = data_url(ASSETS / "font.woff", "font/woff")
     logo_url = imgs["logo"]
