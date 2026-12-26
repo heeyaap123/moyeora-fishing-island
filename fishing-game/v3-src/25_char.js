@@ -14,7 +14,7 @@
    ============================================================ */
 const CH = { w: 240, h: 440, ax: 120, ay: 434, scale: 0.19 };
 const PF = { fw: CH.w, fh: CH.h, ax: CH.ax, ay: CH.ay, scale: CH.scale };
-const SHOW = { w: CH.w, h: CH.h, ax: CH.ax, ay: CH.ay, handY: 58, fishY: 60 };
+const SHOW = { w: 320, h: 440, ax: 160, ay: 434, handY: 90, fishY: 90 };
 
 const CH_DIRS = ['down', 'right', 'up', 'left'];
 const DIR_IDX = { down: 0, up: 1, right: 2, left: 3 };
@@ -65,7 +65,12 @@ function normalizeLook(raw) {
   out.hair = clamp(raw.hair | 0, 0, 2);
   out.hat = CH_HATS.some((h) => h.id === (raw.hat || null)) ? (raw.hat || null) : null;
   if (raw.v === 3) {
-    out.outfit = CH_OUTFITS.some((o) => o.id === raw.outfit) ? raw.outfit : 'base';
+    const v7ok = (typeof chV7SetList === 'function') && chV7SetList(out.gender).some((s) => s.id === raw.outfit);
+    out.outfit = (v7ok || CH_OUTFITS.some((o) => o.id === raw.outfit)) ? raw.outfit : 'base';
+    // v1.2.0: 독립 파츠(상의·하의·신발) 지원 — 미지정 시 outfit 기본값으로 연결
+    out.top = CH_OUTFITS.some((o) => o.id === raw.top) ? raw.top : out.outfit;
+    out.bottom = CH_OUTFITS.some((o) => o.id === raw.bottom) ? raw.bottom : out.outfit;
+    out.shoes = CH_OUTFITS.some((o) => o.id === raw.shoes) ? raw.shoes : out.outfit;
     return out;
   }
   // v2(Layered) · 구 저장: 상의/하의/신발 → 가장 가까운 의상 세트로 이어 입기
@@ -159,7 +164,6 @@ function chApplyPatch(out, kind, g, sid, p) {
       if (!a) continue;
       const k = (cy * W + cx) * 4;
       if (a >= 128) { out[k] = d[si]; out[k + 1] = d[si + 1]; out[k + 2] = d[si + 2]; out[k + 3] = 255; }
-      else out[k + 3] = 0;
     }
   }
 }
@@ -398,15 +402,350 @@ function chDrawAcc(out, zone, p, geo, acc) {
 }
 
 /* ============================================================
-   한 포즈 합성 (의상 시트 그대로 + 헤어 패치 + 악세사리)
+   v5 무결점 종이인형 레이어 로더 (100x180 NEAREST -> 240x440)
+   · diff 빼기 0% / 반투명 얼룩 0% / 1px 미세틈 0%
+   · base(민머리+흰 속옷 / 의상 착용 시 clad) → shoes → bottom → top → hair → hat
    ============================================================ */
+const V5_DIR_OF_POSE = ['front', 'right', 'back', 'left'];
+const V5_HAIR_IDS = {
+  f: ['bob', 'pony', 'long'],
+  m: ['parted', 'spiky', 'curly'],
+};
+const V5_TOP_MAP = {
+  f: { base: null, sailor: 'sailor', hoodie: 'cardigan', overalls: 'sailor', tee: 'cardigan' },
+  m: { base: null, hoodie: 'hoodie', tee: 'tee', sailor: 'tee', overalls: 'hoodie' },
+};
+const V5_BOT_MAP = {
+  f: { base: null, sailor: 'skirt', hoodie: 'denim', overalls: 'denim', tee: 'denim' },
+  m: { base: null, hoodie: 'pants', tee: 'khaki', sailor: 'khaki', overalls: 'pants' },
+};
+const V5_SHO_MAP = {
+  f: { base: null, sailor: 'brown', hoodie: 'white', overalls: 'brown', tee: 'white' },
+  m: { base: null, hoodie: 'brown', tee: 'navy', sailor: 'navy', overalls: 'brown' },
+};
+const V5_HAT_MAP = {
+  f: { straw: 'straw', bucket: 'beret', beret: 'beret' },
+  m: { straw: 'bucket', bucket: 'bucket', cap: 'cap' },
+};
+/* 1~4섬 상점 공용 의상(32종) 매핑: id가 i{1..4}_{slot}_{theme} 형태면 그대로 공용 레이어 로드 */
+function chV5Img(key) {
+  if (typeof IMG === 'undefined' || !IMG) return null;
+  const img = IMG[key];
+  return (img && img.complete && img.naturalWidth > 0) ? img : null;
+}
+function chV5ComposeRaw(g, p, L) {
+  const dir = V5_DIR_OF_POSE[p] || 'front';
+  const topId = (L && L.top) || (L && L.outfit) || 'base';
+  const botId = (L && L.bottom) || topId;
+  const shoId = (L && L.shoes) || topId;
+  const isClad = (topId !== 'base' || botId !== 'base');
+  const baseKey = isClad ? `v5_base_${g}_clad_${dir}` : `v5_base_${g}_${dir}`;
+  const baseImg = chV5Img(baseKey) || chV5Img(`v5_base_${g}_${dir}`);
+  if (!baseImg) return null;
+
+  const cv = document.createElement('canvas');
+  cv.width = CH.w; cv.height = CH.h;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const drawLayer = (img) => { if (img) ctx.drawImage(img, 0, 0, CH.w, CH.h); };
+
+  // 1) Base (bald + underwear, or clad base without brief shadow)
+  drawLayer(baseImg);
+
+  // 2) Shoes (shop unisex i*_shoes_* or starter g_id)
+  if (shoId && shoId !== 'base') {
+    const sk = shoId.startsWith('v5s_') ? `v5_shop_${shoId.slice(4)}_${dir}`
+      : (V5_SHO_MAP[g][shoId] ? `v5_shoes_${g}_${V5_SHO_MAP[g][shoId]}_${dir}` : null);
+    if (sk) drawLayer(chV5Img(sk));
+  }
+  // 3) Bottom
+  if (botId && botId !== 'base') {
+    const bk = botId.startsWith('v5s_') ? `v5_shop_${botId.slice(4)}_${dir}`
+      : (V5_BOT_MAP[g][botId] ? `v5_bottom_${g}_${V5_BOT_MAP[g][botId]}_${dir}` : null);
+    if (bk) drawLayer(chV5Img(bk));
+  }
+  // 4) Top
+  if (topId && topId !== 'base') {
+    const tk = topId.startsWith('v5s_') ? `v5_shop_${topId.slice(4)}_${dir}`
+      : (V5_TOP_MAP[g][topId] ? `v5_top_${g}_${V5_TOP_MAP[g][topId]}_${dir}` : null);
+    if (tk) drawLayer(chV5Img(tk));
+  }
+  // 5) Hair (strictly hair-only alpha pixels!)
+  const hIdx = (L && typeof L.hair === 'number') ? L.hair : 0;
+  const hairId = (V5_HAIR_IDS[g] && V5_HAIR_IDS[g][hIdx]) || V5_HAIR_IDS[g][0];
+  if (hairId && (!L || L.hair !== -1)) {
+    drawLayer(chV5Img(`v5_hair_${g}_${hairId}_${dir}`));
+  }
+  // 6) Hat
+  if (L && L.hat) {
+    const hk = L.hat.startsWith('v5s_') ? `v5_shop_${L.hat.slice(4)}_${dir}`
+      : (V5_HAT_MAP[g][L.hat] ? `v5_hat_${g}_${V5_HAT_MAP[g][L.hat]}_${dir}` : null);
+    if (hk) drawLayer(chV5Img(hk));
+  }
+  return cv;
+}
+
+/* ============================================================
+   한 포즈 합성 (v5 무결점 종이인형 우선, 미로드 시 기존 폴백)
+   ============================================================ */
+/* ============================================================
+   v7 고퀄 완성형 코디 세트 렌더러 (누끼 0% · HSV 0% · 곰팡이 0%)
+   남자: 기본(민머리) · 데일리룩(후드티/가르마) · 마린룩(스트라이프/볼캡) · 댄디룩(니트조끼/투블럭)
+   여자: 기본(민머리) · 마린룩(세일러/포니테일) · 데일리룩(가디건/베레모) · 댄디룩(네이비자켓/보브핀)
+   ============================================================ */
+const CH_V7_SETS = {
+  m: [
+    // Free (4)
+    { id: 'base',      name: '기본 (민머리)',    theme: '기본',   price: 0,    source: 'free',   desc: '속옷 베이스', stats: {} },
+    { id: 'daily',     name: '데일리룩',         theme: '기본',   price: 0,    source: 'free',   desc: '가르마 · 청록 후드티 · 네이비 바지', asset: 'hoodie', stats: {} },
+    { id: 'marine',    name: '마린룩',           theme: '기본',   price: 0,    source: 'free',   desc: '볼캡 · 스트라이프 티 · 카키 반바지', asset: 'tee', stats: {} },
+    { id: 'dandy',     name: '댄디룩',           theme: '기본',   price: 0,    source: 'free',   desc: '투블럭 · 니트 조끼 · 차콜 슬랙스', asset: 'dandy', stats: {} },
+    // Shop — Islands 0..3 (9: 2+2+3+2)
+    { id: 'knight',    name: '청기사 팔라딘',    theme: '판타지', price: 450,  source: 'shop',   island: 0, desc: '금발 · 은빛 갑옷 · 파란 망토', asset: 'knight', stats: { stability: 2, luck: 4, gullGrace: 1 } },
+    { id: 'bard',      name: '바람의 음유시인',  theme: '판타지', price: 520,  source: 'shop',   island: 0, desc: '적갈 웨이브 · 깃털 베레모 · 에메랄드 튜닉', asset: 'bard', stats: { castSpeed: 0.08, moveSpeed: 0.08, luck: 3 } },
+    { id: 'wizard',    name: '밤하늘 대마법사',  theme: '판타지', price: 850,  source: 'shop',   island: 1, desc: '남색 장발 · 금빛 눈 · 별자리 로브', asset: 'wizard', stats: { luck: 5, castSpeed: 0.10, stability: 1 } },
+    { id: 'tropical',  name: '트로피컬 서퍼',    theme: '여름',   price: 820,  source: 'shop',   island: 1, desc: '선글라스 · 하와이안 셔츠 · 산호 반바지', asset: 'tropical', stats: { moveSpeed: 0.10, castSpeed: 0.06, sellBonus: 0.08 } },
+    { id: 'royal',     name: '벨벳 왕실 귀족',   theme: '과거',   price: 1100, source: 'shop',   island: 2, desc: '흑갈 웨이브 · 버건디 예복 · 금견장', asset: 'royal', stats: { sellBonus: 0.15, luck: 5 } },
+    { id: 'detective', name: '안개 속 명탐정',   theme: '과거',   price: 1080, source: 'shop',   island: 2, desc: '체크 사냥모자 · 트렌치 코트 · 머플러', asset: 'detective', stats: { luck: 6, stability: 2 } },
+    { id: 'ninja',     name: '그림자 닌자',      theme: '동양',   price: 1180, source: 'shop',   island: 2, desc: '붉은 머리띠 · 남색 시노비 복장', asset: 'ninja', stats: { moveSpeed: 0.14, castSpeed: 0.10, gullGrace: 1 } },
+    { id: 'cyber',     name: '네온 사이버 테크', theme: '미래',   price: 1400, source: 'shop',   island: 3, desc: '은백 언더컷 · 청록 헤드셋 · 네온 자켓', asset: 'cyber', stats: { moveSpeed: 0.10, sellBonus: 0.08, luck: 3 } },
+    { id: 'astro',     name: '은하수 우주비행사', theme: '미래',   price: 1650, source: 'shop',   island: 3, desc: '은발 숏컷 · 오렌지 패널 우주복', asset: 'astro', stats: { moveSpeed: 0.12, castSpeed: 0.12, gullGrace: 1.5 } },
+    // Treasure Chest 5% (4)
+    { id: 'scholar',   name: '청포 선비',        theme: '과거',   price: 0,    source: 'chest',  desc: '흑발 상투+갓 · 청색 도포 선비', asset: 'scholar', stats: { luck: 6, sellBonus: 0.10, moveSpeed: 0.06 } },
+    { id: 'mermaid',   name: '심해 바다 왕자',   theme: '판타지', price: 0,    source: 'chest',  desc: '민트 웨이브 · 산호 왕관 · 해양 튜닉', asset: 'mermaid', stats: { luck: 8, sellBonus: 0.12, gullGrace: 1.5 } },
+    { id: 'angel',     name: '천상 수호 천사',   theme: '신화',   price: 0,    source: 'chest',  desc: '황금 헤일로 · 흰 날개 · 천상 갑옷', asset: 'angel', stats: { luck: 9, castSpeed: 0.12, stability: 2 } },
+    { id: 'samurai',   name: '홍련 사무라이',    theme: '동양',   price: 0,    source: 'chest',  desc: '상투 · 홍련 옻칠 갑옷 · 하카마', asset: 'samurai', stats: { luck: 8, stability: 3, sellBonus: 0.10 } },
+    // Achievements (2)
+    { id: 'pirate',    name: '황금 닻 해적선장', theme: '업적',   price: 0,    source: 'ach',    desc: '적갈 반다나 · 네이비 선장 코트', asset: 'pirate', stats: { luck: 7, stability: 2, sellBonus: 0.08 } },
+    { id: 'idol',      name: '스타라이트 센터',  theme: '업적',   price: 0,    source: 'ach',    desc: '은청 쉼표 머리 · 윙크 무대 자켓', asset: 'idol', stats: { luck: 9, moveSpeed: 0.12, sellBonus: 0.15 } },
+    // Hidden NPC (1)
+    { id: 'guardian',  name: '달빛 호위무사',    theme: '히든',   price: 0,    source: 'hidden', desc: '백은발 묶음머리 · 흑요석 갑주', asset: 'guardian', stats: { luck: 10, castSpeed: 0.15, sellBonus: 0.15, gullGrace: 2 } },
+  ],
+  f: [
+    // Free (4)
+    { id: 'base',      name: '기본 (민머리)',     theme: '기본',   price: 0,    source: 'free',   desc: '속옷 베이스', stats: {} },
+    { id: 'marine',    name: '마린룩',            theme: '기본',   price: 0,    source: 'free',   desc: '포니테일 · 세일러 · 주름치마', asset: 'sailor', stats: {} },
+    { id: 'daily',     name: '데일리룩',          theme: '기본',   price: 0,    source: 'free',   desc: '베레모 · 코랄 가디건 · 청 반바지', asset: 'cardigan', stats: {} },
+    { id: 'dandy',     name: '댄디룩',            theme: '기본',   price: 0,    source: 'free',   desc: '보브 머리핀 · 네이비 자켓 · 베이지 치마', asset: 'dandy', stats: {} },
+    // Shop — Islands 0..3 (9: 2+2+3+2)
+    { id: 'mage',      name: '별빛 마법사',       theme: '판타지', price: 450,  source: 'shop',   island: 0, desc: '은발 · 보라 눈 · 별자리 로브', asset: 'mage', stats: { luck: 4, castSpeed: 0.08 } },
+    { id: 'fairy',     name: '산호 요정 원피스',  theme: '판타지', price: 520,  source: 'shop',   island: 0, desc: '민트 웨이브 · 꽃관 · 작은 요정 날개', asset: 'fairy', stats: { luck: 4, moveSpeed: 0.08, sellBonus: 0.06 } },
+    { id: 'elf',       name: '숲의 엘프 궁수',    theme: '판타지', price: 850,  source: 'shop',   island: 1, desc: '연금발 땋은 머리 · 뾰족귀 · 초록 튜닉', asset: 'elf', stats: { luck: 5, castSpeed: 0.10, stability: 1 } },
+    { id: 'tropical',  name: '트로피컬 휴양지 룩',theme: '여름',   price: 820,  source: 'shop',   island: 1, desc: '올림머리 · 선글라스 · 꽃무늬 원피스', asset: 'tropical', stats: { moveSpeed: 0.10, castSpeed: 0.06, sellBonus: 0.08 } },
+    { id: 'princess',  name: '장미빛 귀족 드레스',theme: '과거',   price: 1100, source: 'shop',   island: 2, desc: '딸기핑크 업스타일 · 티아라 · 벨벳 드레스', asset: 'princess', stats: { sellBonus: 0.15, luck: 5 } },
+    { id: 'maid',      name: '클래식 티타임 메이드',theme: '과거', price: 1080, source: 'shop',   island: 2, desc: '양갈래 땋은 머리 · 프릴 앞치마 드레스', asset: 'maid', stats: { sellBonus: 0.12, stability: 2, luck: 4 } },
+    { id: 'witch',     name: '호박달 숲의 마녀',  theme: '판타지', price: 1180, source: 'shop',   island: 2, desc: '보라 웨이브 · 마녀 모자 · 주황 리본 드레스', asset: 'witch', stats: { luck: 7, castSpeed: 0.12 } },
+    { id: 'cyber',     name: '네온 사이버',       theme: '미래',   price: 1400, source: 'shop',   island: 3, desc: '민트 트윈테일 · 윙크 · 네온 자켓', asset: 'cyber', stats: { moveSpeed: 0.10, sellBonus: 0.08, luck: 3 } },
+    { id: 'astro',     name: '은하수 우주비행사', theme: '미래',   price: 1650, source: 'shop',   island: 3, desc: '남색 보브컷 · 별빛 눈 · 우주복', asset: 'astro', stats: { moveSpeed: 0.12, castSpeed: 0.12, gullGrace: 1.5 } },
+    // Treasure Chest 5% (4)
+    { id: 'hanbok',    name: '꽃댕기 한복',       theme: '과거',   price: 0,    source: 'chest',  desc: '흑발 댕기머리 · 꽃핀 · 조선 한복', asset: 'hanbok', stats: { luck: 6, sellBonus: 0.10, moveSpeed: 0.06 } },
+    { id: 'mermaid',   name: '심해 인어공주',     theme: '판타지', price: 0,    source: 'chest',  desc: '라벤더 웨이브 · 조개 티아라 · 인어 드레스', asset: 'mermaid', stats: { luck: 8, sellBonus: 0.12, gullGrace: 1.5 } },
+    { id: 'angel',     name: '천상 날개 성녀',    theme: '신화',   price: 0,    source: 'chest',  desc: '황금 헤일로 · 흰 날개 · 순백 드레스', asset: 'angel', stats: { luck: 9, castSpeed: 0.12, stability: 2 } },
+    { id: 'fox',       name: '백여우 신사 무녀복',theme: '동양',   price: 0,    source: 'chest',  desc: '은발 여우귀 · 붉은 하카마 · 방울 리본', asset: 'fox', stats: { luck: 8, moveSpeed: 0.12, sellBonus: 0.12 } },
+    // Achievements (2)
+    { id: 'pirate',    name: '붉은 산호 해적선장',theme: '업적',   price: 0,    source: 'ach',    desc: '적갈 웨이브 · 깃털 해적모 · 붉은 코트', asset: 'pirate', stats: { luck: 7, stability: 2, sellBonus: 0.08 } },
+    { id: 'idol',      name: '스타라이트 아이돌', theme: '업적',   price: 0,    source: 'ach',    desc: '핑크-골드 그라데이션 · 윙크 무대복', asset: 'idol', stats: { luck: 9, moveSpeed: 0.12, sellBonus: 0.15 } },
+    // Hidden NPC (1)
+    { id: 'shrine',    name: '달빛 무녀',         theme: '히든',   price: 0,    source: 'hidden', desc: '백발 초승달 핀 · 붉은 리본 하카마', asset: 'shrine', stats: { luck: 10, castSpeed: 0.15, sellBonus: 0.15, gullGrace: 2 } },
+  ],
+};
+function chV7SetList(g) { return CH_V7_SETS[g === 'f' ? 'f' : 'm']; }
+function chV7GetSet(g, id) {
+  const list = chV7SetList(g);
+  return list.find((s) => s.id === id) || list[0];
+}
+function chV7IsOwned(g, id) {
+  const s = chV7GetSet(g, id);
+  if (!s || s.source === 'free') return true;
+  if (typeof S === 'undefined' || !S) return false;
+  return !!(S.unlockedSets && S.unlockedSets[g + ':' + id]);
+}
+function chV7Unlock(g, id) {
+  if (typeof S === 'undefined' || !S) return;
+  if (!S.unlockedSets) S.unlockedSets = {};
+  S.unlockedSets[g + ':' + id] = true;
+}
+function chV7StatText(st) {
+  if (!st) return '능력치 없음';
+  const out = [];
+  if (st.luck) out.push('행운 +' + st.luck);
+  if (st.castSpeed) out.push('캐스팅 +' + Math.round(st.castSpeed * 100) + '%');
+  if (st.moveSpeed) out.push('이동 +' + Math.round(st.moveSpeed * 100) + '%');
+  if (st.sellBonus) out.push('판매가 +' + Math.round(st.sellBonus * 100) + '%');
+  if (st.stability) out.push('안정 +' + st.stability);
+  if (st.gullGrace) out.push('유예 +' + st.gullGrace + '초');
+  return out.length ? out.join(' · ') : '능력치 없음';
+}
+function chV7Key(g, p, L) {
+  if (typeof IMG === 'undefined' || !IMG) return null;
+  const list = chV7SetList(g);
+  const raw = (L && (L.outfit || L.top)) || 'base';
+  // Match either new set id ('daily','marine','dandy','base',...) or legacy outfit id
+  let asset = 'base';
+  const found = list.find((s) => s.id === raw);
+  if (found) asset = found.asset || 'base';
+  else if (g === 'f') asset = (raw === 'base') ? 'base' : (raw === 'sailor' || raw === 'overalls') ? 'sailor' : (raw === 'dandy' ? 'dandy' : 'cardigan');
+  else asset = (raw === 'base') ? 'base' : (raw === 'hoodie' || raw === 'overalls') ? 'hoodie' : (raw === 'dandy' ? 'dandy' : 'tee');
+  if (p === 4) {
+    // 100% outfit-matched catch pose! Never switch to a different outfit when holding a fish.
+    const ck = `v7_${g}_${asset}_catch`;
+    if (IMG[ck] && IMG[ck].complete && IMG[ck].naturalWidth > 0) return ck;
+    const fk = `v7_${g}_${asset}_front`;
+    return (IMG[fk] && IMG[fk].complete && IMG[fk].naturalWidth > 0) ? fk : null;
+  }
+  const dir = ['front', 'right', 'back', 'left'][p] || 'front';
+  const key = `v7_${g}_${asset}_${dir}`;
+  return (IMG[key] && IMG[key].complete && IMG[key].naturalWidth > 0) ? key : null;
+}
+
 function chComposePose(g, p, L, acc) {
-  const pose = chGetPose(g, L.outfit, p);
-  const out = new Uint8ClampedArray(pose.base);
-  const zone = pose.zone;
+  const v7k = chV7Key(g, p, L);
+  if (v7k) {
+    const img = IMG[v7k];
+    const isCatch = (p === 4);
+    const cw = isCatch ? SHOW.w : CH.w;
+    const ch = isCatch ? SHOW.h : CH.h;
+    const cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    // Preserve exact aspect ratio & foot baseline (y = ch - 6) so height NEVER shrinks or stretches!
+    const sc = Math.min(cw / img.naturalWidth, ch / img.naturalHeight);
+    const dw = Math.round(img.naturalWidth * sc);
+    const dh = Math.round(img.naturalHeight * sc);
+    const dx = Math.round((cw - dw) / 2);
+    const dy = Math.round(ch - dh);
+    ctx.drawImage(img, dx, dy, dw, dh);
+    const out = new Uint8ClampedArray(ctx.getImageData(0, 0, cw, ch).data);
+    const ref = chGetPose(g, 'base', p);
+    const geo = (ref && ref.geo) ? ref.geo : ((CH_GEOM[g] && CH_GEOM[g][p]) || { side: (p === 1 || p === 3), face: (p === 3 ? -1 : 1), lm: {} });
+    const zone = (ref && ref.zone) ? ref.zone : new Uint8Array(cw * ch);
+    return { out: out, zone: zone, geo: geo, w: cw, h: ch };
+  }
+  const topId = (L && L.top && CH_OUTFITS.some((o) => o.id === L.top)) ? L.top : ((L && L.outfit) || 'base');
+  const botId = (L && L.bottom && CH_OUTFITS.some((o) => o.id === L.bottom)) ? L.bottom : topId;
+  const shoId = (L && L.shoes && CH_OUTFITS.some((o) => o.id === L.shoes)) ? L.shoes : topId;
+  const topPose = chGetPose(g, topId, p);
+  const out = new Uint8ClampedArray(topPose.base);
+  const zone = topPose.zone;
   const geo = CH_GEOM[g][p];
-  chApplyPatch(out, 'hair', g, chHairId(g, L.hair), p);
-  chApplyPatch(out, 'hat', g, L.hat || null, p);
+  const W = CH.w, H = CH.h;
+  const waistY = g === 'f' ? 326 : 330;
+  const ankleY = 384;
+  // 하의 교체: 옷마다 실제 허리/벨트 시작선이 달라(tee=344, sailor=332, overalls=326)
+  // 하의의 실제 바지 시작선부터 당겨 붙여 상의 밑단(예: tee 분홍 띠)이 허리띠로 새지 않게 함
+  const BOT_START = {
+    f: { base: 326, overalls: 326, sailor: 332, tee: 344, hoodie: 326, coral: 326, sunset: 326, captain: 326 },
+    m: { base: 330, overalls: 326, sailor: 333, tee: 327, hoodie: 339, coral: 326, sunset: 326, captain: 326 },
+  };
+  if (botId !== topId) {
+    const botBase = chGetPose(g, botId, p).base;
+    const isSide = (p === 1 || p === 3);
+    const botY0 = (BOT_START[g] && BOT_START[g][botId]) || waistY;
+    const botShift = botY0 - waistY;
+    for (let y = waistY; y < ankleY; y++) {
+      // 바지 영역(y < waistY + 46)만 botY0부터 당겨 붙여 상의 밑단(tee 분홍 띠) 차단,
+      // 그 아래 다리 영역은 원본(y) 그대로 복사해 허벅지 세로 줄무늬 복제 완전 차단!
+      const isBand = (y < waistY + 46);
+      const sy = isBand ? Math.min(372, y + botShift) : y;
+      const row = y * W;
+      const srow = sy * W;
+      const keepArms = (!isSide && y < 344);
+      const x0 = keepArms ? 66 : 0;
+      const x1 = keepArms ? 174 : W;
+      for (let x = x0; x < x1; x++) {
+        const i = (row + x) * 4;
+        const j = (srow + x) * 4;
+        out[i] = botBase[j]; out[i + 1] = botBase[j + 1]; out[i + 2] = botBase[j + 2]; out[i + 3] = botBase[j + 3];
+      }
+    }
+  }
+  // 신발 교체 (발목 이하 전체 폭)
+  if (shoId !== topId) {
+    const shoBase = chGetPose(g, shoId, p).base;
+    for (let y = ankleY; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        const i = (row + x) * 4;
+        out[i] = shoBase[i]; out[i + 1] = shoBase[i + 1]; out[i + 2] = shoBase[i + 2]; out[i + 3] = shoBase[i + 3];
+      }
+    }
+  }
+  if (L.hat) {
+    // 모자 착용 시: 찌꺼기 없는 깔끔한 기본 머리(base) 위에 모자만 얹고,
+    // 모자 왕관 곡선 밖/위로 삐져나오는 2~3px 머리 모서리를 정확히 잘라냄
+    const hp = chGetPatch('hat', g, L.hat, p);
+    if (hp) {
+      const hw = hp.w, hh = hp.h, hd = hp.data;
+      let minCy = H, widestCy = 0, widestW = -1;
+      const lx = new Int16Array(H), rx = new Int16Array(H);
+      lx.fill(-1); rx.fill(-1);
+      for (let yy = 0; yy < hh; yy++) {
+        const cy = hp.y + yy; if (cy < 0 || cy >= H) continue;
+        let a = -1, b = -1;
+        for (let xx = 0; xx < hw; xx++) {
+          if (hd[(yy * hw + xx) * 4 + 3] >= 128) {
+            const cx = hp.x + xx;
+            if (a < 0) a = cx;
+            b = cx;
+          }
+        }
+        if (a >= 0) {
+          lx[cy] = a; rx[cy] = b;
+          if (cy < minCy) minCy = cy;
+          if (b - a > widestW) { widestW = b - a; widestCy = cy; }
+        }
+      }
+      for (let cy = 0; cy < minCy; cy++) {
+        for (let cx = 0; cx < W; cx++) out[(cy * W + cx) * 4 + 3] = 0;
+      }
+      for (let cy = minCy; cy < widestCy; cy++) {
+        if (lx[cy] >= 0) {
+          for (let cx = 0; cx < lx[cy]; cx++) out[(cy * W + cx) * 4 + 3] = 0;
+          for (let cx = rx[cy] + 1; cx < W; cx++) out[(cy * W + cx) * 4 + 3] = 0;
+        }
+      }
+    }
+    chApplyPatch(out, 'hat', g, L.hat, p);
+  } else {
+    const hId = chHairId(g, L.hair);
+    // 여캐 포니테일 착용 시: 기본 단발머리(ch_f0)의 양옆 뭉툭한 단발 덩어리가
+    // 포니테일 아래로 튀어나와 양옆머리+1px 실선을 만들므로 먼저 바깥 단발을 깔끔히 제거
+    if (g === 'f' && hId === 'pony') {
+      const hp = chGetPatch('hair', g, hId, p);
+      if (hp) {
+        for (let y = 0; y < Math.min(H, 236); y++) {
+          for (let x = 0; x < W; x++) {
+            const i = (y * W + x) * 4;
+            if (out[i + 3] === 0) continue;
+            const pxX = x - hp.x, pxY = y - hp.y;
+            const inPatch = (pxX >= 0 && pxX < hp.w && pxY >= 0 && pxY < hp.h && hp.data[(pxY * hp.w + pxX) * 4 + 3] >= 128);
+            if (!inPatch && (x < 68 || x >= 172 || y < 110 || (p === 2 && y < 228))) {
+              out[i + 3] = 0;
+            }
+          }
+        }
+      }
+    }
+    chApplyPatch(out, 'hair', g, hId, p);
+    // 헤어 합성 경계(기본 머리 ↔ 새 헤어)에 남는 1px 투명 실선(흰 계단) 2회 밀봉
+    for (let pass = 0; pass < 2; pass++) {
+      const copy = new Uint8ClampedArray(out);
+      for (let y = 2; y < Math.min(H - 2, 260); y++) {
+        for (let x = 2; x < W - 2; x++) {
+          const i = (y * W + x) * 4;
+          if (copy[i + 3] >= 128) continue;
+          const up = ((y - 1) * W + x) * 4, dn = ((y + 1) * W + x) * 4;
+          const lt = (y * W + (x - 1)) * 4, rt = (y * W + (x + 1)) * 4;
+          const nOpaque = (copy[up + 3] >= 128) + (copy[dn + 3] >= 128) + (copy[lt + 3] >= 128) + (copy[rt + 3] >= 128);
+          if (nOpaque >= 2 && ((copy[up + 3] >= 128 && copy[dn + 3] >= 128) || (copy[lt + 3] >= 128 && copy[rt + 3] >= 128) || nOpaque >= 3)) {
+            const src = copy[up + 3] >= 128 ? up : copy[lt + 3] >= 128 ? lt : copy[rt + 3] >= 128 ? rt : dn;
+            out[i] = copy[src]; out[i + 1] = copy[src + 1]; out[i + 2] = copy[src + 2]; out[i + 3] = 255;
+          }
+        }
+      }
+    }
+  }
   if (acc) chDrawAcc(out, zone, p, geo, acc);
   return { out: out, zone: zone, geo: geo };
 }
@@ -490,10 +829,11 @@ function chAccOf() {
   if (!b && !n) return null;
   return { bracelet: b, necklace: n };
 }
-function chArrToCanvas(arr) {
-  const cv = mkCanvas(CH.w, CH.h);
+function chArrToCanvas(arr, w, h) {
+  w = w || CH.w; h = h || CH.h;
+  const cv = mkCanvas(w, h);
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-  const id = g.createImageData(CH.w, CH.h); id.data.set(arr); g.putImageData(id, 0, 0);
+  const id = g.createImageData(w, h); id.data.set(arr); g.putImageData(id, 0, 0);
   return cv;
 }
 /* v7: 어떤 look(+악세사리)이든 스프라이트 세트를 만들어 주는 공용 빌더 —
@@ -517,7 +857,7 @@ function chBuildSpriteSet(look, acc) {
     }
   }
   const showComp = chComposePose(g, 4, L, acc);
-  const showoff = chArrToCanvas(showComp.out);
+  const showoff = chArrToCanvas(showComp.out, showComp.w || SHOW.w, showComp.h || SHOW.h);
   CH_CACHE[key] = { player: out, showoff: showoff };
   if (Object.keys(CH_CACHE).length > 48) { for (const k of Object.keys(CH_CACHE).slice(0, 24)) delete CH_CACHE[k]; }
   return CH_CACHE[key];

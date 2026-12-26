@@ -4,7 +4,8 @@
    · 첫 입장 시 2개, 이후 60~90초마다 1개씩 (섬 최대 4개)
    · F 키 / 클릭으로 줍기 → 기존 가방 쓰레기(addTrash) +1 → 재활용 기계 → 토큰 → 기본 미끼 흐름 그대로
    ============================================================ */
-const BEACH_MAX = 4;
+const BEACH_MAX = 3; // v1.2.0: 상점 미끼 가치 보존을 위해 최대 3개 · 3.5~5분 주기로 상향
+const BEACH_BUCKET_MS = 240000; // 4분 공통 버킷 — 모든 접속자가 같은 시각·같은 위치의 쓰레기를 봄
 const BEACH_TYPES = ['bottle', 'can', 'glass', 'buoy', 'weed'];
 const BEACH_TRASH_NAME = { bottle: '플라스틱 병', can: '빈 캔', glass: '유리병', buoy: '낡은 부표', weed: '해초 뭉치' };
 // 섬별 '검증된 모래 해변' 후보 좌표 — 마스크(걷기·물)와 맵 이미지로 직접 확인한 자리만 사용하고,
@@ -20,6 +21,13 @@ const BEACH_NEXT = [0, 0, 0, 0];        // island → 다음 밀려옴까지 남
 const BEACH_EL = [0, 0, 0, 0];          // island → 경과 시간(초)
 const BEACH_INITED = [false, false, false, false];
 let _beachSeq = 0;
+
+function beachHash(n) {
+  let x = (n ^ 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
 
 function beachSpotValid(x, y) {
   // 1) 걷기 가능 + 물 아님 (20_assets 의 마스크 판정 walkAt/waterAt 그대로) — 8px 반경도 막힘 없이 걷기 가능해야 함
@@ -43,34 +51,30 @@ function beachSpotsFree(island) {
   }
   return out;
 }
-function beachSpawn(island, nearSpawn) {
+function beachSpawn(island, nearSpawn, slotIdx) {
   const free = beachSpotsFree(island);
   if (!free.length) return null;
-  let pick;
-  if (nearSpawn) {
-    const sp = (WORLD.spawn) || { x: 424, y: 312 };
-    free.sort((a, b) => Math.hypot(a[0] - sp.x, a[1] - sp.y) - Math.hypot(b[0] - sp.x, b[1] - sp.y));
-    pick = free[0];
-  } else pick = free[Math.floor(Math.random() * free.length)];
-  const last = BEACH_TRASH[island][BEACH_TRASH[island].length - 1];
-  let type = BEACH_TYPES[Math.floor(Math.random() * BEACH_TYPES.length)];
-  if (last && last.type === type) type = BEACH_TYPES[(BEACH_TYPES.indexOf(type) + 1) % BEACH_TYPES.length];
-  const item = { id: ++_beachSeq, kind: 'beach', x: pick[0], y: pick[1], type: type, seed: Math.random() * 10, born: R.t || 0 };
+  const bucket = Math.floor(Date.now() / BEACH_BUCKET_MS);
+  const h1 = beachHash(bucket * 31 + island * 977 + (slotIdx || 0) * 13);
+  const h2 = beachHash(bucket * 53 + island * 613 + (slotIdx || 0) * 29);
+  const pick = free[Math.floor(h1 * free.length) % free.length];
+  const type = BEACH_TYPES[Math.floor(h2 * BEACH_TYPES.length) % BEACH_TYPES.length];
+  const item = { id: ++_beachSeq, kind: 'beach', x: pick[0], y: pick[1], type: type, seed: h1 * 10, born: R.t || 0 };
   BEACH_TRASH[island].push(item);
   return item;
 }
 
-/** 섬 진입 시 — 첫 입장이면 모래사장에 2개를 바로 스폰하고, 60~90초 타이머를 시작한다 */
+/** 섬 진입 시 — 공통 4분 버킷 기준 1~2개 배치, 이후 3.5~5분마다 1개씩 (최대 3개) */
 function beachOnEnter(island) {
   island = clamp(island | 0, 0, 3);
   if (BEACH_INITED[island]) return;
   BEACH_INITED[island] = true;
-  beachSpawn(island, true); beachSpawn(island, true);
-  BEACH_NEXT[island] = rand(60, 90);
+  beachSpawn(island, true, 0); beachSpawn(island, true, 1);
+  BEACH_NEXT[island] = rand(210, 300);
   BEACH_EL[island] = 0;
 }
 
-/** 매 프레임 — 현재 섬에서 60~90초마다 1개씩 (최대 4개) 새로 밀려온다 */
+/** 매 프레임 — 현재 섬에서 3.5~5분마다 1개씩 (최대 3개) 공통 시드로 밀려온다 */
 function beachTick(dt) {
   if (!S || !R.started) return;
   const island = clamp(S.island | 0, 0, 3);
@@ -78,8 +82,8 @@ function beachTick(dt) {
   BEACH_EL[island] += dt;
   if (BEACH_EL[island] >= BEACH_NEXT[island]) {
     BEACH_EL[island] = 0;
-    BEACH_NEXT[island] = rand(60, 90);
-    if (BEACH_TRASH[island].length < BEACH_MAX) beachSpawn(island, false);
+    BEACH_NEXT[island] = rand(210, 300);
+    if (BEACH_TRASH[island].length < BEACH_MAX) beachSpawn(island, false, BEACH_TRASH[island].length);
   }
 }
 

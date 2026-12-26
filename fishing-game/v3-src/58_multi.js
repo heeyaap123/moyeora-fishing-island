@@ -990,7 +990,7 @@ function drawOtherPlayer(g, p, t, dt, labels) {
     // 자랑 자세 (정확히 2팔) + 머리 위 물고기
     g.drawImage(set.showoff, Math.round(feetX - SHOW.ax * s), Math.round(feetY - SHOW.ay * s), Math.round(SHOW.w * s), Math.round(SHOW.h * s));
     const im = SPR.fish[sh.fish];
-    const fw = clamp(18 + (sh.cm || 0) * 0.32, 22, 88);
+    const fw = clamp(14 + Math.max(1, sh.cm || 0) * 0.48, 16, 92);
     const fh = fw * im.height / im.width;
     const handY = feetY - (SHOW.ay - SHOW.handY) * s;
     const cy = Math.round(handY - fh / 2 - 2);

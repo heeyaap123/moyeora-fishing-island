@@ -56,6 +56,7 @@ function renderModal() {
   else if (t === 'settings') renderSettingsModal();
   else if (t === 'recycle') renderRecycleModal();
   else if (t === 'wardrobe') renderWardrobeModal();
+  else if (t === 'clothshop') renderClothShopModal();
   else if (t === 'confirm') renderConfirmModal();
   else if (t === 'multi') renderMultiModal();
   else if (t === 'multi_err') renderMultiErrModal();
@@ -86,14 +87,18 @@ function renderBagModal() {
         '<span class="inv-tab-label">' + lbl + '</span></button>';
     });
     const cl = I.close || [1034, 114, 1092, 172];
+    const extraTabs = (isMultiMode() ? '<button type="button" class="inv-extra-btn inv-extra-friend" id="inv-btn-friend" title="친구 · 거래 신청">👤 친구·거래</button>' : '') +
+      '<button type="button" class="inv-extra-btn inv-extra-set" id="inv-btn-set" title="설정">⚙ 설정</button>';
     root.innerHTML = '<div class="modal-backdrop inv-backdrop" id="inv-backdrop">' +
       '<div class="inv-stage" id="inv-stage" style="width:1280px;height:800px;transform:scale(' + s.toFixed(4) + ')">' +
       '<img class="inv-bg" src="' + SRC.img['invframe'] + '" alt="">' +
-      tabsHTML +
+      tabsHTML + extraTabs +
       '<button type="button" class="inv-close" id="inv-close" aria-label="가방 닫기" title="닫기 (Tab · Esc)" style="left:' + cl[0] + 'px;top:' + cl[1] + 'px;width:' + (cl[2] - cl[0]) + 'px;height:' + (cl[3] - cl[1]) + 'px"></button>' +
       '<div id="inv-content" class="inv-content" style="left:0;top:0;width:1280px;height:800px">' + invTabStageHTML() + '</div>' +
       '</div></div>';
     $('#inv-close').onclick = () => closeModal();
+    const fb = $('#inv-btn-friend'); if (fb) fb.onclick = () => { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); };
+    const sb = $('#inv-btn-set'); if (sb) sb.onclick = () => { AudioSys.sfx('click'); openModal('settings'); };
     $('#inv-backdrop').onclick = (e) => backdropClose(e, 'inv-backdrop');
     $$('.inv-tab', root).forEach((b) => { b.onclick = () => { INV_TAB = b.dataset.tab; INV_PAGE = 0; INV_PICK = null; renderBagModal(); }; });
     bindInvStageEvents();
@@ -109,13 +114,18 @@ function renderBagModal() {
     root.innerHTML = '<div class="modal-backdrop invm-backdrop" id="inv-backdrop">' +
       '<div class="invm-card" id="invm-card">' +
       '<div class="invm-top">' +
-      '<div class="invm-tabs">' + tabDef.map((t) => '<button type="button" class="invm-tab' + (INV_TAB === t.id ? ' on' : '') + '" data-tab="' + t.id + '"><span class="invm-tab-ic">' + t.ic + '</span><span class="invm-tab-lb">' + t.label + '</span></button>').join('') + '</div>' +
+      '<div class="invm-tabs">' + tabDef.map((t) => '<button type="button" class="invm-tab' + (INV_TAB === t.id ? ' on' : '') + '" data-tab="' + t.id + '"><span class="invm-tab-ic">' + t.ic + '</span><span class="invm-tab-lb">' + t.label + '</span></button>').join('') +
+      (isMultiMode() ? '<button type="button" class="invm-tab" id="inv-btn-friend"><span class="invm-tab-ic">👤</span><span class="invm-tab-lb">거래</span></button>' : '') +
+      '<button type="button" class="invm-tab" id="inv-btn-set"><span class="invm-tab-ic">⚙</span><span class="invm-tab-lb">설정</span></button>' +
+      '</div>' +
       '<button type="button" class="invm-close" id="inv-close" aria-label="가방 닫기">✕</button>' +
       '</div>' +
       '<div class="invm-rope"></div>' +
       '<div class="invm-board" id="inv-content">' + invTabMobileHTML() + '</div>' +
       '</div></div>';
     $('#inv-close').onclick = () => closeModal();
+    const fb = $('#inv-btn-friend'); if (fb) fb.onclick = () => { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); };
+    const sb = $('#inv-btn-set'); if (sb) sb.onclick = () => { AudioSys.sfx('click'); openModal('settings'); };
     $('#inv-backdrop').onclick = (e) => backdropClose(e, 'inv-backdrop');
     $$('.invm-tab', root).forEach((b) => { b.onclick = () => { INV_TAB = b.dataset.tab; INV_PAGE = 0; INV_PICK = null; renderBagModal(); }; });
     bindInvMobileEvents();
@@ -146,7 +156,7 @@ function slotItemHTML(it, i, compact) {
     return '<div class="si-fish"><img src="' + SRC.img['fish_' + it.sp] + '" alt=""><div class="si-name g-' + it.grade + '">' + f.n + '</div><div class="si-info">' + it.cm + 'cm · ' + kgText(it.kg) + 'kg</div></div>';
   }
   if (it.k === 'bait') return '<div class="si-stack"><img src="' + SRC.img['bait_' + BAIT_IDS.indexOf(it.id)] + '" alt=""><div class="si-name">' + BAITS[it.id].name + '</div><div class="si-qty">×' + it.qty + '</div></div>';
-  if (it.k === 'trash') return '<div class="si-stack"><div class="si-emoji">🗑</div><div class="si-name">쓰레기</div><div class="si-qty">×' + it.qty + '</div></div>';
+  if (it.k === 'trash') return '<div class="si-stack"><img class="si-trash-px" src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 shape-rendering=%27crispEdges%27%3E%3Crect x=%274%27 y=%273%27 width=%278%27 height=%2710%27 fill=%27%23607d8b%27/%3E%3Crect x=%273%27 y=%273%27 width=%2710%27 height=%271%27 fill=%27%23263238%27/%3E%3Crect x=%273%27 y=%2713%27 width=%2710%27 height=%271%27 fill=%27%23263238%27/%3E%3Crect x=%273%27 y=%274%27 width=%271%27 height=%279%27 fill=%27%23263238%27/%3E%3Crect x=%2712%27 y=%274%27 width=%271%27 height=%279%27 fill=%27%23263238%27/%3E%3Crect x=%275%27 y=%275%27 width=%276%27 height=%274%27 fill=%27%23cfd8dc%27/%3E%3Crect x=%276%27 y=%276%27 width=%274%27 height=%272%27 fill=%27%234fc3f7%27/%3E%3Crect x=%274%27 y=%2710%27 width=%278%27 height=%272%27 fill=%27%23455a64%27/%3E%3Crect x=%275%27 y=%272%27 width=%273%27 height=%271%27 fill=%27%2390a4ae%27/%3E%3Crect x=%276%27 y=%271%27 width=%272%27 height=%271%27 fill=%27%2337474f%27/%3E%3Crect x=%277%27 y=%278%27 width=%272%27 height=%271%27 fill=%27%2390a4ae%27/%3E%3C/svg%3E" alt="쓰레기"><div class="si-name">해변 쓰레기</div><div class="si-qty">×' + it.qty + '</div></div>';
   return '';
 }
 function invBagStageHTML() {
@@ -557,8 +567,57 @@ function shopSellHTML() {
   return '<div class="shop-list">' + rows + '</div>' +
     '<div class="shop-foot"><span>전체 판매 금액: <b>' + fmtN(total) + 'G</b> (판매 보너스 +' + Math.round(calcStats().sellBonus * 100) + '%)</span><button class="btn small primary" id="sell-all"' + (total ? '' : ' disabled') + '>전체 판매</button></div>';
 }
+function shopClothHTML() {
+  if (typeof ensureUnlockedParts === 'function') ensureUnlockedParts();
+  const labels = { hat: '모자', top: '상의', bottom: '하의', shoes: '신발' };
+  const emojis = { hat: '👒', top: '👕', bottom: '👖', shoes: '👟' };
+  let h = '<div class="shop-list">';
+  for (const slot of ['hat', 'top', 'bottom', 'shoes']) {
+    const tbl = PART_STATS[slot] || {};
+    for (const id of Object.keys(tbl)) {
+      const it = tbl[id];
+      if (!it || !it.shop) continue;
+      const owned = !!(S.unlockedParts && S.unlockedParts[slot] && S.unlockedParts[slot][id]);
+      const can = !owned && S.coins >= it.price;
+      h += '<div class="shop-item' + (owned ? ' owned' : '') + '">' +
+        '<div class="shop-ic"><span class="shop-emoji">' + emojis[slot] + '</span></div>' +
+        '<div class="shop-info"><div class="shop-name">[' + labels[slot] + '] ' + it.name + (owned ? ' <small>옷장 보유</small>' : '') + '</div><div class="shop-desc">' + it.desc + '</div></div>' +
+        '<div class="shop-price">' + fmtN(it.price) + 'G</div>' +
+        '<button class="btn small ' + (can ? 'primary' : 'ghost') + ' buy-part-btn" data-slot="' + slot + '" data-id="' + id + '"' + (owned ? ' disabled' : '') + '>' + (owned ? '보유' : '구매') + '</button>' +
+        '</div>';
+    }
+  }
+  h += '</div><div class="shop-foot">구매한 파츠는 꼬까의 옷장에서 자유롭게 조합해 입을 수 있어요!</div>';
+  return h;
+}
+function buyPartItem(slot, id) {
+  if (typeof ensureUnlockedParts === 'function') ensureUnlockedParts();
+  const it = PART_STATS[slot] && PART_STATS[slot][id];
+  if (!it || it.price <= 0) return;
+  if (S.unlockedParts[slot][id]) return;
+  if (S.coins < it.price) { toast('코인이 부족해요', 'bad'); AudioSys.sfx('deny'); return; }
+  S.coins -= it.price;
+  S.unlockedParts[slot][id] = true;
+  AudioSys.sfx('coin');
+  toast('[' + it.name + '] 구매 완료! 꼬까의 옷장에서 입어 보세요', 'good');
+  if (R.modal && R.modal.type === 'clothshop') renderClothShopModal(); else renderShopModal();
+  updateHUD(); queueSave();
+}
+
+function renderClothShopModal() {
+  const root = $('#modal-root');
+  root.innerHTML = '<div class="modal-backdrop" id="cshop-backdrop"><div class="modal-card shop">' +
+    '<div class="mc-head"><span class="mc-title">꼬까 의류·모자 상점 <small>신규 스탯 의상</small></span><span class="mc-coins">🪙 ' + fmtN(S.coins) + 'G</span><button class="mc-close" id="cshop-close">✕</button></div>' +
+    '<div class="shop-body" id="cshop-body">' + shopClothHTML() + '</div>' +
+    '</div></div>';
+  $('#cshop-close').onclick = () => closeModal();
+  $('#cshop-backdrop').onclick = (e) => backdropClose(e, 'cshop-backdrop');
+  $$('.buy-part-btn', root).forEach((b) => { b.onclick = () => buyPartItem(b.dataset.slot, b.dataset.id); });
+}
+
 function bindShopEvents() {
   $$('.buy-btn').forEach((b) => { b.onclick = () => buyShopItem(b.dataset.id); });
+  $$('.buy-part-btn').forEach((b) => { b.onclick = () => buyPartItem(b.dataset.slot, b.dataset.id); });
   $$('.sell-btn').forEach((b) => { b.onclick = () => { sellFishAt(+b.dataset.slot); renderShopModal(); }; });
   const all = $('#sell-all'); if (all) all.onclick = () => { sellAllFish(); renderShopModal(); };
 }
@@ -772,20 +831,26 @@ function renderBoatModal() {
 /* ============================================================
    꼬까 옷장 — 빨간 커튼 전환
    ============================================================ */
-function enterWardrobe() {
+function enterWardrobe(mode) {
   if (R.curtain || R.modal) return;
   const p = R.player;
+  R.wdMode = (mode === 'shop') ? 'shop' : 'owned';
   R.curtain = { phase: 'close', t: 0, preX: p.x, preY: p.y, preDir: p.dir };
   if (R.held >= 0) setHeld(-1, true);
   R.tempLook = Object.assign({}, normalizeLook(S.look));
-  R.wdBaseEquip = { bracelet: S.equip.bracelet || null, necklace: S.equip.necklace || null };
+  R.wdBaseEquip = { rod: S.equip.rod };
   R.previewDir = 'down';
   AudioSys.sfx('curtain');
 }
 function exitWardrobe() {
   if (!R.curtain || R.curtain.phase !== 'hold') return;
-  // 외형 확정
-  S.look = normalizeLook(R.tempLook);
+  const tl = normalizeLook(R.tempLook);
+  const owned = (typeof chV7IsOwned !== 'function') || chV7IsOwned(tl.gender, tl.outfit || 'base');
+  if (owned) {
+    S.look = tl;
+  } else {
+    toast('구매하지 않은 세트는 착용되지 않아 원래 옷으로 돌아가요', 'info');
+  }
   buildPlayerSprites(S.look);
   netSetLook();
   R.modal = null; $('#modal-root').innerHTML = '';
@@ -808,13 +873,17 @@ function updateCurtain(dt) {
 }
 function renderWardrobeModal() {
   const root = $('#modal-root');
+  const isShop = (R.wdMode === 'shop');
+  const titleTxt = isShop ? '꼬까의 의상 피팅룸' : '내 옷장';
+  const subTxt = isShop ? '판매 상품 미리 입어보기 & 구매' : '기본 · 보유 의상 갈아입기';
+  const hintTxt = isShop ? '화살표로 판매 의상을 미리 입어 보고 구매해 보세요!' : '기본 의상과 구매/해금한 의상으로 갈아입을 수 있어요!';
   root.innerHTML = '<div class="modal-backdrop" id="wd-backdrop"><div class="modal-card wardrobe">' +
-    '<div class="mc-head"><span class="mc-title">꼬까의 옷장 <small>빨간 커튼 피팅룸</small></span><button class="mc-close" id="wd-close">✕</button></div>' +
+    '<div class="mc-head"><span class="mc-title">' + titleTxt + ' <small>' + subTxt + '</small></span><button class="mc-close" id="wd-close">✕</button></div>' +
     '<div class="wd-body"><div class="wd-left"><canvas id="wd-prev" width="300" height="430"></canvas>' +
     '<div class="rot-row"><button id="wd-rot-l" class="rot-btn" type="button" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기">◀</button><span id="wd-dir-label" class="rot-label">정면</span><button id="wd-rot-r" class="rot-btn" type="button" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기">▶</button></div>' +
     '<div class="wd-preview-name" id="wd-name"></div></div>' +
-    '<div class="wd-right"><div id="wd-palettes"></div><div id="wd-accs" class="wd-accs"></div><div id="wd-stats" class="wd-stats"></div></div></div>' +
-    '<div class="wd-foot"><span class="wd-hint">의상 세트를 누르면 통째로 갈아입혀져요 · ◀ ▶ 로 360° 회전!</span><button class="btn primary" id="wd-done">나갈래요 (커튼 열기)</button></div></div></div>';
+    '<div class="wd-right"><div id="wd-palettes"></div><div id="wd-action" style="margin:8px 0"></div><div id="wd-stats" class="wd-stats"></div></div></div>' +
+    '<div class="wd-foot"><span class="wd-hint">' + hintTxt + '</span><button class="btn primary" id="wd-done">나갈래요 (커튼 열기)</button></div></div></div>';
   $('#wd-close').onclick = () => exitWardrobe();
   $('#wd-done').onclick = () => exitWardrobe();
   const wdb = $('#wd-backdrop'); if (wdb) wdb.onclick = (e) => { if (e.target.id === 'wd-backdrop') exitWardrobe(); };
@@ -822,19 +891,60 @@ function renderWardrobeModal() {
   $('#wd-rot-r').onclick = () => rotatePreview(1);
   const dl = $('#wd-dir-label'); if (dl) dl.textContent = CH_DIR_LABEL[R.previewDir || 'down'];
   if (!R.tempLook) R.tempLook = Object.assign({}, normalizeLook(S.look));
-  renderDressUpEditor($('#wd-palettes'), R.tempLook, () => { buildPlayerSprites(R.tempLook); });
-  // 악세사리(팔찌·목걸이)도 꼬까 옷장에서만 장착/교체 (보유한 것만)
-  renderWardrobeAccEditor();
+  const allSets = (typeof chV7SetList === 'function') ? chV7SetList(R.tempLook.gender || 'm') : [];
+  const curIsl = (typeof S !== 'undefined' && S && S.island) || 0;
+  const modeSets = allSets.filter((s) => isShop ? (s.source === 'shop' && (s.island === undefined || s.island === curIsl)) : (s.source === 'free' || chV7IsOwned(R.tempLook.gender || 'm', s.id)));
+  if (modeSets.length && !modeSets.some((s) => s.id === (R.tempLook.outfit || 'base'))) {
+    const first = modeSets[0];
+    R.tempLook.outfit = first.id; R.tempLook.top = first.id; R.tempLook.bottom = first.id; R.tempLook.shoes = first.id;
+  }
+  buildPlayerSprites(R.tempLook);
+  const refreshWd = () => { buildPlayerSprites(R.tempLook); renderWardrobeAction(); renderWardrobeStats(); };
+  renderDressUpEditor($('#wd-palettes'), R.tempLook, refreshWd, { wdMode: R.wdMode || 'owned' });
+  renderWardrobeAction();
   renderWardrobeStats();
   const nm = $('#wd-name'); if (nm) nm.textContent = S.nick;
 }
-function calcStatsFor(eq) {
+function renderWardrobeAction() {
+  const box = $('#wd-action'); if (!box || typeof chV7GetSet !== 'function') return;
+  const L = R.tempLook || S.look;
+  const sObj = chV7GetSet(L.gender || 'm', L.outfit || 'base');
+  const owned = chV7IsOwned(L.gender || 'm', sObj.id);
+  const statStr = chV7StatText(sObj.stats);
+  let html = '<div style="padding:10px 12px;border-radius:12px;background:#fffaf0;border:2px solid #d5b98b;text-align:center">';
+  html += '<div style="font-size:12px;color:#6e5534;margin-bottom:4px">[' + escHTML(sObj.theme || '기본') + '] <b>' + escHTML(sObj.name) + '</b> · ' + escHTML(statStr) + '</div>';
+  if (owned) {
+    html += '<div style="font-size:12px;color:#2b7a4b;font-weight:bold">✅ 보유 중 — 커튼을 열면 이 모습으로 저장돼요</div>';
+  } else if (sObj.source === 'shop') {
+    html += '<button type="button" class="btn primary" id="wd-buy-set" style="width:100%;margin-top:4px">💰 ' + sObj.price + 'G 구매하고 바로 입기 (보유 ' + S.coins + 'G)</button>';
+  } else {
+    html += '<div style="font-size:12px;color:#a0522d;font-weight:bold">🔒 히든 보상 세트 — 보물 상자(2%) · 업적으로 해금!</div>';
+  }
+  html += '</div>';
+  box.innerHTML = html;
+  const buy = $('#wd-buy-set');
+  if (buy) {
+    buy.onclick = () => {
+      if (S.coins < sObj.price) { toast('코인이 부족해요! (' + sObj.price + 'G 필요)', 'bad'); AudioSys.sfx('deny'); return; }
+      S.coins -= sObj.price;
+      chV7Unlock(L.gender || 'm', sObj.id);
+      S.look = normalizeLook(R.tempLook);
+      AudioSys.sfx('coin');
+      toast('[' + sObj.name + '] 구매 완료! 바로 착용됐어요', 'good');
+      updateHUD(); queueSave();
+      renderWardrobeAction();
+      renderWardrobeStats();
+    };
+  }
+}
+function calcStatsFor(eq, look) {
   const st = { luck: 0, castSpeed: 0, moveSpeed: 0, sellBonus: 0, gullGrace: 0, stability: 0, pickupRange: 40 };
   const add = (src) => { if (!src) return; for (const k in src) st[k] = (st[k] || 0) + src[k]; };
   if (S.equip.rod && RODS[S.equip.rod]) add(RODS[S.equip.rod].stats);
-  for (const slot of ['bracelet', 'necklace']) {
-    const id = eq && eq[slot];
-    if (id && ACCS[id]) add(ACCS[id].stats);
+  const L = look || S.look || {};
+  if (typeof chV7GetSet === 'function') {
+    const sObj = chV7GetSet(L.gender || 'm', L.outfit || L.top || 'base');
+    if (sObj && sObj.stats) add(sObj.stats);
   }
   return st;
 }
@@ -842,29 +952,34 @@ function renderWardrobeStats() {
   const box = $('#wd-stats'); if (!box) return;
   const baseEq = R.wdBaseEquip || { bracelet: null, necklace: null };
   const curEq = { bracelet: S.equip.bracelet || null, necklace: S.equip.necklace || null };
-  const b = calcStatsFor(baseEq);
-  const c = calcStatsFor(curEq);
+  const b = calcStatsFor(baseEq, S.look);
+  const c = calcStatsFor(curEq, R.tempLook || S.look);
   const defs = [
-    ['luck', '행운', ''],
+    ['luck', '행운 (큰 물고기·레어↑)', ''],
     ['castSpeed', '캐스팅 속도', '%'],
     ['moveSpeed', '이동 속도', '%'],
     ['sellBonus', '판매가 보너스', '%'],
     ['gullGrace', '갈매기 유예', '초'],
     ['pickupRange', '줍기 범위', 'px'],
+    ['stability', '판정 안정 (안전구간+3.5%p/리듬+0.02초)', '단계'],
   ];
   let rows = '';
   for (const [k, label, unit] of defs) {
     const bv = b[k] || 0, cv = c[k] || 0;
+    const isPct = (k === 'castSpeed' || k === 'moveSpeed' || k === 'sellBonus');
     const diff = cv - bv;
-    const dStr = diff > 0 ? '<span class="ws-up">+' + (Math.round(diff * 10) / 10) + unit + ' ▲</span>'
-      : diff < 0 ? '<span class="ws-dn">' + (Math.round(diff * 10) / 10) + unit + ' ▼</span>'
+    const dDisp = isPct ? Math.round(diff * 100) : (Math.round(diff * 10) / 10);
+    const bvDisp = isPct ? Math.round(bv * 100) : (Math.round(bv * 10) / 10);
+    const cvDisp = isPct ? Math.round(cv * 100) : (Math.round(cv * 10) / 10);
+    const dStr = dDisp > 0 ? '<span class="ws-up">+' + dDisp + unit + ' ▲</span>'
+      : dDisp < 0 ? '<span class="ws-dn">' + dDisp + unit + ' ▼</span>'
       : '<span class="ws-eq">-</span>';
-    const bvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (bv + unit) : ((bv > 0 ? '+' : '') + bv + unit);
-    const cvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (cv + unit) : ((cv > 0 ? '+' : '') + cv + unit);
-    rows += '<div class="ws-row"><span class="ws-lbl">' + label + '</span><span class="ws-val">' + (diff !== 0 ? '<small class="ws-old">' + bvTxt + '</small> → ' : '') + '<b>' + cvTxt + '</b></span>' + dStr + '</div>';
+    const bvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (bvDisp + unit) : ((bvDisp > 0 ? '+' : '') + bvDisp + unit);
+    const cvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (cvDisp + unit) : ((cvDisp > 0 ? '+' : '') + cvDisp + unit);
+    rows += '<div class="ws-row"><span class="ws-lbl">' + label + '</span><span class="ws-val">' + (dDisp !== 0 ? '<small class="ws-old">' + bvTxt + '</small> → ' : '') + '<b>' + cvTxt + '</b></span>' + dStr + '</div>';
   }
   box.innerHTML = '<div class="ws-head">📊 능력치 비교 <small>(입장 전 ↔ 지금)</small></div>' + rows +
-    '<div class="ws-note">의상·헤어·모자는 꾸미기 전용 · 능력치는 악세사리와 낚싯대에서 올라가요!</div>';
+    '<div class="ws-note">낚싯대 + 착용 코디 세트 능력치가 단순 합산돼요!</div>';
 }
 function accStatShort(a) {
   if (!a || !a.stats) return '';
@@ -909,38 +1024,104 @@ function renderWardrobeAccEditor() {
 }
 
 /* ============================================================
-   의상 · 헤어 에디터 (캐릭터 만들기 · 꼬까의 옷장 공용)
-   - v5: 실제 AI 도트 의상 세트 5종을 통째로 갈아입음 (코드 덧칠 0)
-   - 헤어스타일 3종도 실제 도트 헤어로 교체 · 악세사리는 가방 장비 탭에서
+   v1.2.0 스타듀밸리식 ◀ 아이템명 ▶ 옷장·캐릭터 에디터
+   - 화살표로 아이템 이름 하나씩 넘기기 (색상 슬라이더 없음 → 옆 칸에 실시간 능력치 비교!)
    ============================================================ */
-function dressUpHTML(look) {
+function dressUpHTML(look, opts) {
   const L = normalizeLook(look);
-  let h = '';
-  h += '<div class="du-row"><div class="du-label">성별</div><div class="du-chips">' +
-    CH_GENDERS.map((g) => '<button type="button" class="du-chip' + (L.gender === g.id ? ' on' : '') + '" data-du="gender" data-v="' + g.id + '">' + g.name + '</button>').join('') + '</div></div>';
-  h += '<div class="du-row"><div class="du-label">헤어</div><div class="du-chips">' +
-    CH_HAIR[L.gender].map((s) => '<button type="button" class="du-chip' + (L.hair === s.id ? ' on' : '') + '" data-du="hair" data-v="' + s.id + '">' + s.name + '</button>').join('') + '</div></div>';
-  h += '<div class="du-row"><div class="du-label">모자</div><div class="du-chips">' +
-    CH_HATS.map((s) => '<button type="button" class="du-chip' + ((L.hat || null) === s.id ? ' on' : '') + '" data-du="hat" data-v="' + (s.id || '') + '">' + s.icon + ' ' + s.name + '</button>').join('') + '</div></div>';
-  h += '<div class="du-row du-row-outfit"><div class="du-label">의상</div><div class="du-chips du-outfits">' +
-    CH_OUTFITS.map((o) => '<button type="button" class="du-chip of' + (L.outfit === o.id ? ' on' : '') + '" data-du="outfit" data-v="' + o.id + '" title="' + chOutfitDesc(o, L.gender) + '">' +
-      '<span class="of-ico">' + o.icon + '</span><span class="of-tx"><b>' + o.name + '</b><small>' + chOutfitDesc(o, L.gender) + '</small></span></button>').join('') + '</div></div>';
-  h += '<div class="du-note">의상 세트를 누르면 머리부터 발끝까지 통째로 갈아입어요 · 목걸이 · 팔찌는 가방의 장비 탭에서 장착!</div>';
-  return h;
+  const gObj = CH_GENDERS.find((g) => g.id === L.gender) || CH_GENDERS[0];
+  const filterSets = (g) => {
+    const allSets = (typeof chV7SetList === 'function') ? chV7SetList(g) : [];
+    const mode = opts && opts.wdMode;
+    const curIsl = (typeof S !== 'undefined' && S && S.island) || 0;
+    if (mode === 'shop') return allSets.filter((s) => s.source === 'shop' && (s.island === undefined || s.island === curIsl));
+    if (mode === 'owned') return allSets.filter((s) => s.source === 'free' || chV7IsOwned(g, s.id));
+    return allSets.filter((s) => s.source === 'free');
+  };
+  const sets = filterSets(L.gender);
+  const curId = L.outfit || L.top || 'base';
+  const sObj = sets.find((s) => s.id === curId) || sets[0] || { id: 'base', name: '기본', desc: '' };
+  const row = (key, label, text, sub) =>
+    '<div class="du-sdv-row">' +
+      '<button type="button" class="du-arr" data-du-step="' + key + '" data-dir="-1" aria-label="이전 ' + label + '">◀</button>' +
+      '<div class="du-sdv-mid"><span class="du-sdv-lbl">' + label + '</span><b class="du-sdv-val">' + escHTML(text) + '</b>' + (sub ? '<span class="du-sdv-lbl" style="font-size:10px;opacity:.75;margin-top:2px">' + escHTML(sub) + '</span>' : '') + '</div>' +
+      '<button type="button" class="du-arr" data-du-step="' + key + '" data-dir="1" aria-label="다음 ' + label + '">▶</button>' +
+    '</div>';
+  const tag = (opts && opts.wdMode === 'shop' && sObj.source === 'shop')
+    ? (chV7IsOwned(L.gender, sObj.id) ? ' ✅' : ' 💰' + sObj.price + 'G')
+    : '';
+  const showGender = !(opts && opts.wdMode);
+  return '<div class="du-sdv">' +
+    (showGender ? row('gender', '성별', gObj.name) : '') +
+    row('outfitSet', (opts && opts.wdMode === 'shop' ? '판매 의상' : '코디 세트'), (sObj.theme && sObj.theme !== '기본' ? '[' + sObj.theme + '] ' : '') + sObj.name + tag, sObj.desc) +
+    '<div class="du-note">◀ ▶ 화살표로 코디 세트를 넘겨 보세요! (헤어 · 머리색 · 표정 · 의상 일체형)</div>' +
+  '</div>';
 }
-function renderDressUpEditor(container, look, onChange) {
+function renderDressUpEditor(container, look, onChange, opts) {
   if (!container) return;
-  container.innerHTML = dressUpHTML(look);
-  $$('[data-du]', container).forEach((b) => {
+  container.innerHTML = dressUpHTML(look, opts);
+  const getPartIds = (slot) => {
+    const base = ['base', 'tee', 'hoodie', 'sailor', 'overalls'];
+    if (!(opts && opts.showAcc)) return base;
+    const owned = (S.unlockedParts && S.unlockedParts[slot]) || {};
+    return base.concat(['coral', 'sunset', 'captain'].filter((id) => !!owned[id]));
+  };
+  const getOwnedAccList = (slot) => {
+    const owned = (S.unlockedAcc || []).filter((id) => ACCS[id] && ACCS[id].slot === slot);
+    return [null].concat(owned);
+  };
+  $$('[data-du-step]', container).forEach((b) => {
     b.onclick = () => {
-      const k = b.dataset.du;
+      const k = b.dataset.duStep;
+      const dir = parseInt(b.dataset.dir, 10) || 1;
       AudioSys.sfx('click');
-      if (k === 'gender') { look.gender = b.dataset.v === 'f' ? 'f' : 'm'; }
-      else if (k === 'hair') look.hair = +b.dataset.v | 0;
-      else if (k === 'hat') look.hat = b.dataset.v || null;
-      else if (k === 'outfit') look.outfit = b.dataset.v || 'base';
+      if (k === 'gender') {
+        look.gender = look.gender === 'f' ? 'm' : 'f';
+        look.hair = 0;
+        look.outfit = 'base';
+        look.top = 'base';
+        look.bottom = 'base';
+        look.shoes = 'base';
+        look.hat = null;
+      } else if (k === 'outfitSet') {
+        const allList = (typeof chV7SetList === 'function') ? chV7SetList(look.gender) : [];
+        const mode = opts && opts.wdMode;
+        const curIsl = (typeof S !== 'undefined' && S && S.island) || 0;
+        const list = mode === 'shop' ? allList.filter((s) => s.source === 'shop' && (s.island === undefined || s.island === curIsl)) : (mode === 'owned' ? allList.filter((s) => s.source === 'free' || chV7IsOwned(look.gender, s.id)) : allList.filter((s) => s.source === 'free'));
+        if (list.length) {
+          const cur = look.outfit || look.top || 'base';
+          const idx = Math.max(0, list.findIndex((s) => s.id === cur));
+          const nxt = list[(idx + dir + list.length) % list.length];
+          look.outfit = nxt.id;
+          look.top = nxt.id;
+          look.bottom = nxt.id;
+          look.shoes = nxt.id;
+          look.hat = null;
+        }
+      } else if (k === 'hair') {
+        const list = CH_HAIR[look.gender] || CH_HAIR.m;
+        const idx = Math.max(0, list.findIndex((s) => s.id === look.hair));
+        look.hair = list[(idx + dir + list.length) % list.length].id;
+      } else if (k === 'hat') {
+        const ownedH = (S.unlockedParts && S.unlockedParts.hat) || {};
+        const hlist = (opts && opts.showAcc) ? CH_HATS.filter((s) => !s.id || s.id === 'straw' || s.id === 'bucket' || !!ownedH[s.id]) : CH_HATS.filter((s) => !s.id || s.id === 'straw' || s.id === 'bucket');
+        const idx = Math.max(0, hlist.findIndex((s) => s.id === (look.hat || null)));
+        look.hat = hlist[(idx + dir + hlist.length) % hlist.length].id;
+      } else if (k === 'top' || k === 'bottom' || k === 'shoes') {
+        const cur = look[k] || look.outfit || 'base';
+        const plist = getPartIds(k);
+        const idx = Math.max(0, plist.indexOf(cur));
+        look[k] = plist[(idx + dir + plist.length) % plist.length];
+        if (k === 'top') look.outfit = look.top;
+      } else if (k === 'bracelet' || k === 'necklace') {
+        const list = getOwnedAccList(k);
+        const idx = Math.max(0, list.indexOf(S.equip[k] || null));
+        S.equip[k] = list[(idx + dir + list.length) % list.length];
+        saveState();
+      }
       if (onChange) onChange();
-      renderDressUpEditor(container, look, onChange);
+      renderDressUpEditor(container, look, onChange, opts);
+      if (typeof renderWardrobeStats === 'function' && $('#wd-stats')) renderWardrobeStats();
     };
   });
 }

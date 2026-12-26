@@ -362,7 +362,7 @@ function drawPlayerSprite(g, R, t) {
     const it = S.bag[R.held];
     if (it && it.k === 'fish') {
       const f = FISH[it.sp]; const im = SPR.fish[it.sp];
-      const fw = clamp(18 + it.cm * 0.32, 22, 88);
+      const fw = clamp(14 + Math.max(1, it.cm) * 0.48, 16, 92);
       const fh = fw * im.height / im.width;
       const handY = feetY - (SHOW.ay - SHOW.handY) * s;
       const cy = Math.round(handY - fh / 2 - 2);
@@ -435,6 +435,21 @@ function drawNpcSprite(g, n, t, R) {
   const hop = hopId ? Math.abs(Math.sin(t * 3.2)) * 2.4 : 0;
   drawShadow(g, n.x, n.y + 1, Math.max(8, w * 0.32), Math.max(3, w * 0.13));
   g.drawImage(im, Math.round(n.x - w / 2), Math.round(n.y - h + bob - hop), Math.round(w), Math.round(h));
+  // v1.2.0: NPC 머리 위 투명 외곽선 이름표 (히든 NPC는 스포 방지를 위해 ??? 유지)
+  if (n.name) {
+    const label = (n.hidden && (!S.quests || !S.quests[n.quest] || S.quests[n.quest].state === 'none')) ? '???' : n.name;
+    const ny = Math.round(n.y - h + bob - hop - 8);
+    g.save();
+    g.font = 'bold 12px NeoDunggeunmo, monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.lineWidth = 3.5;
+    g.strokeStyle = 'rgba(20, 28, 36, 0.9)';
+    g.strokeText(label, Math.round(n.x), ny);
+    g.fillStyle = n.hidden ? '#ffe48a' : '#fff8e8';
+    g.fillText(label, Math.round(n.x), ny);
+    g.restore();
+  }
 }
 
 function drawFlopping(g, R, t) {

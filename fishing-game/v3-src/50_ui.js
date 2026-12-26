@@ -241,18 +241,25 @@ function finishNpcQuest(id, base, doneLine) {
   S.counters.npcDone++;
   if (q.reward > 0) { S.coins += q.reward; S.counters.earned += q.reward; AudioSys.sfx('coin'); }
   if (q.acc) {
-    const acc = ACCS[q.acc];
+    // v8: 팔찌·목걸이 보상 완전 삭제 → 성별 귀속 히든 코디 세트(여: 달빛 무녀 / 남: 달빛 호위무사) + 미끼 지급!
+    const g = (S.look && S.look.gender === 'f') ? 'f' : 'm';
+    const hId = (g === 'f') ? 'shrine' : 'guardian';
     let sub = '(';
     if (q.bait) { addBait(q.bait[0], q.bait[1]); sub += BAITS[q.bait[0]].name + ' ×' + q.bait[1] + ' · '; }
-    if (acc) {
-      S.owned.accs[q.acc] = true;
-      if (!Array.isArray(S.unlockedAcc)) S.unlockedAcc = [];
-      if (!S.unlockedAcc.includes(q.acc)) S.unlockedAcc.push(q.acc);
-      sub += acc.name + ' 획득! · 옷장에서 장착';
+    let rewardLabel = '보상 획득!';
+    if (typeof chV7GetSet === 'function' && typeof chV7Unlock === 'function' && !chV7IsOwned(g, hId)) {
+      const sObj = chV7GetSet(g, hId);
+      chV7Unlock(g, hId);
+      rewardLabel = '[' + sObj.name + '] 해금!';
+      sub += sObj.name + ' 세트 해금! · 내 옷장에서 장착';
+    } else {
+      S.coins += 1000; S.counters.earned += 1000;
+      rewardLabel = '+1,000G';
+      sub += '+1,000G';
     }
     sub += ')';
     singleLine(base, doneLine, sub);
-    toast((q.bait ? BAITS[q.bait[0]].name + ' ×' + q.bait[1] + ' · ' : '') + (acc ? acc.name + ' 획득!' : '보상 획득!'), 'legend');
+    toast((q.bait ? BAITS[q.bait[0]].name + ' ×' + q.bait[1] + ' · ' : '') + rewardLabel, 'legend');
   } else {
     singleLine(base, doneLine, '(+' + q.reward + 'G · ' + q.title + ' 완료)');
   }
@@ -276,7 +283,8 @@ function talkChicken(base) {
     text: '꼬꼬! 꼬꼬꼬!',
     sub: CHICKEN_SUB[isl] || CHICKEN_SUB[0],
     choices: [
-      { label: '옷장에 들어갈래요', fn() { dlgClose(); enterWardrobe(); } },
+      { label: '판매 의상 피팅룸 (입어보고 구매)', fn() { dlgClose(); enterWardrobe('shop'); } },
+      { label: '내 옷장 열기 (기본·보유 의상)', fn() { dlgClose(); enterWardrobe('owned'); } },
       { label: '아니, 다음에 올게', fn() { singleLine(base, CHICKEN_NOPE[isl] || CHICKEN_NOPE[0]); } },
       { label: '대화 종료', fn() { dlgClose(); } },
     ],

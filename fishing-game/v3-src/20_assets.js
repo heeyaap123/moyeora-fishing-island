@@ -27,7 +27,7 @@ async function loadAllAssets() {
   SPR.logo = IMG['logo'];
   SPR.invframe = IMG['invframe'];
   SPR.fish = [];
-  for (let i = 0; i < 104; i++) SPR.fish.push(IMG['fish_' + i]);
+  for (let i = 0; i < 265; i++) SPR.fish.push(IMG['fish_' + i]);
   SPR.npc = [];
   for (let i = 0; i < 19; i++) SPR.npc.push(IMG['npc_' + i]);
   SPR.portrait = [];

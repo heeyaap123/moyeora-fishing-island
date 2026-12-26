@@ -9,12 +9,20 @@ function computeZoom(vw, vh) {
 }
 function resizeCanvas() {
   const rs = SET.resScale === '75' ? 0.75 : 1;
-  const cw = Math.max(320, Math.round(window.innerWidth * rs)), ch = Math.max(240, Math.round(window.innerHeight * rs));
+  // v8: PC 일반 모니터(dpr=1)에서도 강제 2x 고해상도 백버퍼 적용 — 도트·캔버스 글씨 흐림 제거!
+  const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+  const vw = Math.max(320, window.innerWidth), vh = Math.max(240, window.innerHeight);
+  const cw = Math.max(320, Math.round(vw * rs * dpr)), ch = Math.max(240, Math.round(vh * rs * dpr));
   CV.width = cw; CV.height = ch;
-  R.zoom = computeZoom(window.innerWidth, window.innerHeight);
-  R.vw = cw / R.zoom; R.vh = ch / R.zoom; R.px = cw / R.vw;
+  CV.style.width = vw + 'px';
+  CV.style.height = vh + 'px';
+  R.zoom = computeZoom(vw, vh);
+  R.vw = vw / R.zoom; R.vh = vh / R.zoom; R.px = cw / R.vw;
+  R.dpr = dpr;
   R.quality = SET.quality;
-  CTX = CV.getContext('2d'); CTX.imageSmoothingEnabled = false;
+  CTX = CV.getContext('2d');
+  CTX.setTransform(R.px, 0, 0, R.px, 0, 0);
+  CTX.imageSmoothingEnabled = false;
 }
 function applySettings() {
   R.quality = SET.quality;
@@ -295,7 +303,7 @@ function renderWorld(dt) {
   if (R.held >= 0) {
     const it = S.bag[R.held];
     if (it && it.k === 'fish') {
-      const fw = clamp(18 + it.cm * 0.32, 22, 88);
+      const fw = clamp(14 + Math.max(1, it.cm) * 0.48, 16, 92);
       const im = SPR.fish[it.sp]; const fh = fw * im.height / im.width;
       headY = p.y - (SHOW.ay - SHOW.handY) * PF.scale - fh - 26;
     }
@@ -484,7 +492,7 @@ function bindKeyboard() {
       }
       return;
     }
-    if (e.code === SET.keys.bag) { e.preventDefault(); openModal('bag'); return; }
+    if (e.code === SET.keys.bag) { e.preventDefault(); INV_TAB = 'bag'; INV_PAGE = 0; INV_PICK = null; openModal('bag'); return; }
     if (e.code === 'Escape') { e.preventDefault(); openModal('settings'); return; }
     if (e.code === SET.keys.chat || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
     if (e.code === SET.keys.rodToggle) { toggleRodInHand(); return; }
@@ -578,7 +586,7 @@ function bindTouchControls() {
   const tap = (id, fn) => { const b = $(id); if (b) b.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }); };
   tap('#tb-f', () => interactAction());
   tap('#tb-rod', () => toggleRodInHand());
-  tap('#tb-bag', () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) openModal('bag'); });
+  tap('#tb-bag', () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) { INV_TAB = 'bag'; INV_PAGE = 0; INV_PICK = null; openModal('bag'); } });
   tap('#tb-chat', () => openChat());
 }
 
@@ -668,13 +676,14 @@ function bindStaticUI() {
   const inp = $('#create-nick');
   inp.addEventListener('input', () => updateCreateName(inp.value));
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmCreate(); } e.stopPropagation(); });
-  $('#hud-btn-bag').onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) openModal('bag'); };
+  $('#hud-btn-bag').onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) { INV_TAB = 'bag'; INV_PAGE = 0; INV_PICK = null; openModal('bag'); } };
   $('#hud-btn-set').onclick = () => { if (R.started && !R.modal && !R.curtain) openModal('settings'); };
   $('#hud-btn-save').onclick = () => { if (R.started) writeSave(); };
   // v1.1: 전체화면 토글 버튼 (HUD ⛶) + 상태 동기화(ESC 등으로 브라우저가 빠져나올 때 포함)
   const fsb = $('#hud-btn-fs'); if (fsb) fsb.onclick = () => { toggleFullscreen(); };
-  document.addEventListener('fullscreenchange', () => updateFullscreenButtons());
-  document.addEventListener('webkitfullscreenchange', () => updateFullscreenButtons());
+  const onFsSync = () => { updateFullscreenButtons(); resizeCanvas(); setTimeout(resizeCanvas, 80); setTimeout(resizeCanvas, 240); };
+  document.addEventListener('fullscreenchange', onFsSync);
+  document.addEventListener('webkitfullscreenchange', onFsSync);
   updateFullscreenButtons();
   $('#hud-online').onclick = () => { if (R.started && !R.modal && !R.curtain) { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); } };
   $('#hotbar').addEventListener('pointerdown', (e) => e.stopPropagation());

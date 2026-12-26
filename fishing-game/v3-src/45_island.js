@@ -11,8 +11,8 @@ function isSecretFound(i) {
   if (i === 0) return !!S.counters.secretFound;
   return !!(S.secretFlags && S.secretFlags[i]);
 }
-/* 히든 NPC 노출 여부 (그 섬의 비밀 장소를 발견해야 모습을 드러냄) */
-function hiddenVisible(n) { return !n.hidden || !S || isSecretFound(S.island || 0); }
+/* 히든 NPC 노출 여부 — v1.2.0: 4개 섬 모두 구석 숨은 자리에서 직접 발견 가능 (대화 전엔 '???' 표시) */
+function hiddenVisible(n) { return true; }
 
 /* 섬 월드 적용: 맵·마스크·NPC·물빛·조명·배경음악까지 한번에 교체 */
 function applyIsland(i, opts) {

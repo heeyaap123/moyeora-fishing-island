@@ -269,29 +269,56 @@ function dexCount(filter) {
 function achProgress(id) {
   switch (id) {
     case 'first': return Math.min(1, S.counters.caught);
-    case 'ten': return S.counters.caught;
+    case 'ten':
+    case 'catch30':
+    case 'catch100':
+    case 'catch300': return S.counters.caught;
     case 'common17': return dexCount('common');
-    case 'uncommon5': return dexCount('uncommon');
-    case 'rare3': return dexCount('rare');
+    case 'dex30':
+    case 'dex60':
+    case 'dex100': return Object.keys(S.dex || {}).length;
+    case 'uncommon5':
+    case 'uncommon15': return dexCount('uncommon');
+    case 'rare3':
+    case 'rare10': return dexCount('rare');
     case 'legend1': return dexCount('legend');
-    case 'daily5': return S.counters.dailyDone;
-    case 'npc3': return S.counters.npcDone;
+    case 'chest1':
+    case 'chest5': return S.counters.chests || 0;
+    case 'daily5':
+    case 'daily15': return S.counters.dailyDone;
+    case 'npc3':
+    case 'npc8': return S.counters.npcDone;
     case 'secret': return S.counters.secretFound ? 1 : 0;
+    case 'island2':
+    case 'island4': return (S.unlockedIslands || []).filter(Boolean).length;
     case 'recycle10': return S.counters.tokensEarned;
   }
   return 0;
 }
 function checkAchievements() {
+  const g = (S.look && S.look.gender === 'f') ? 'f' : 'm';
   for (const a of ACHS) {
     if (S.ach[a.id]) continue;
     if (achProgress(a.id) >= a.goal) {
       S.ach[a.id] = true;
-      S.owned.accs[a.reward] = true;
-      if (!Array.isArray(S.unlockedAcc)) S.unlockedAcc = [];
-      if (!S.unlockedAcc.includes(a.reward)) S.unlockedAcc.push(a.reward);
-      const acc = ACCS[a.reward];
-      banner('업적 달성! ' + a.name, '보상: ' + acc.name + ' (' + acc.desc + ')', 4.2, 'ach');
-      toast('업적 달성! ' + a.name + ' → ' + acc.name + ' 획득', 'good');
+      // Gender-locked costume set rewards for key milestones (no bracelet/necklace!)
+      const achSetMap = { chest5: 'pirate', dex100: 'idol' };
+      const setId = achSetMap[a.id];
+      if (setId && typeof chV7Unlock === 'function' && typeof chV7GetSet === 'function') {
+        chV7Unlock(g, setId);
+        const sObj = chV7GetSet(g, setId);
+        banner('업적 달성! ' + a.name, '보상: 코디 세트 [' + sObj.name + '] 해금! (내 옷장에서 착용)', 4.5, 'ach');
+        toast('업적 달성! ' + a.name + ' → [' + sObj.name + '] 획득', 'legend');
+      } else if (a.coin) {
+        S.coins += a.coin; S.counters.earned += a.coin;
+        banner('업적 달성! ' + a.name, '보상: +' + fmtN(a.coin) + 'G', 4.0, 'ach');
+        toast('업적 달성! ' + a.name + ' → +' + fmtN(a.coin) + 'G', 'good');
+      } else {
+        const bonus = 150;
+        S.coins += bonus; S.counters.earned += bonus;
+        banner('업적 달성! ' + a.name, '보상: +' + bonus + 'G', 3.8, 'ach');
+        toast('업적 달성! ' + a.name + ' → +' + bonus + 'G', 'good');
+      }
       AudioSys.sfx('gift'); spawnStars(R.player.x, R.player.y - 40, 14);
     }
   }
@@ -322,9 +349,20 @@ function makeWeekly(week) {
     { id: 'w_dex', type: 'dex_new', need: 3, prog: 0, reward: 400, claimed: false, label: '새 어종 도감 등록' },
   ];
 }
+// v1.2.0: 실제 시간(KST) 기준 매일 오전 6시 일일 퀘스트 · 매주 월요일 오전 6시 주간 퀘스트 자동 초기화
+function kstResetDayKey() {
+  const kstMs = Date.now() + (9 - 6) * 3600 * 1000; // KST 06:00 → 00:00 기준 시프트
+  return Math.floor(kstMs / 86400000);
+}
+function kstResetWeekKey() {
+  const day = kstResetDayKey();
+  // 1970-01-01은 목요일 → 월요일 기준(offset +3) 주 인덱스
+  return Math.floor((day + 3) / 7);
+}
 function ensureQuests() {
-  if (S.daily.dayKey !== S.day) { S.daily.dayKey = S.day; S.daily.list = makeDaily(S.day); }
-  const wk = Math.floor((S.day - 1) / 7) + 1;
+  const dk = kstResetDayKey();
+  if (S.daily.dayKey !== dk) { S.daily.dayKey = dk; S.daily.list = makeDaily(dk); }
+  const wk = kstResetWeekKey();
   if (S.weekly.weekKey !== wk) { S.weekly.weekKey = wk; S.weekly.list = makeWeekly(wk); }
 }
 function questEvent(type, data) {
@@ -369,7 +407,21 @@ function tickWorld(dt) {
   }
   // v1.1: 해변 쓰레기 — 현재 섬에 60~90초마다 1개씩 밀려온다 (최대 4개)
   beachTick(dt);
+  if (typeof tickAutoEvents === "function") tickAutoEvents(dt);
 }
+function ensureUnlockedParts() {
+  if (!S.unlockedParts || typeof S.unlockedParts !== 'object') {
+    S.unlockedParts = { hat: {}, top: { base: true }, bottom: { base: true }, shoes: { base: true } };
+  }
+  for (const sl of ['hat', 'top', 'bottom', 'shoes']) {
+    if (!S.unlockedParts[sl] || typeof S.unlockedParts[sl] !== 'object') S.unlockedParts[sl] = {};
+  }
+  S.unlockedParts.top.base = true;
+  S.unlockedParts.bottom.base = true;
+  S.unlockedParts.shoes.base = true;
+}
+window.ensureUnlockedParts = ensureUnlockedParts;
+
 function rollWeather() {
   const r = Math.random();
   if (r < 0.45) return 'clear';
@@ -602,15 +654,33 @@ function cancelCast(silent) {
 }
 function rollCatch(zone, baitId) {
   const b = BAITS[baitId] || BAITS.basic; const st = calcStats();
-  const w = b.weights.slice();
-  w[2] *= 1 + st.luck * 0.12; w[3] *= 1 + st.luck * 0.25;
-  const total = w[0] + w[1] + w[2] + w[3];
-  let r = Math.random() * total; let gi = 0;
-  for (let i = 0; i < 4; i++) { if (r < w[i]) { gi = i; break; } r -= w[i]; }
-  let gk = GRADE_KEYS[gi];
-  if (R.debugGrade) gk = R.debugGrade;
+  // v1.2.0: 전설 0.002% (0.00002) · 신화 0.0001% (0.000001, 4섬 한정) 엄격 고정
+  const LEGEND_P = 0.00002;
+  const MYTHIC_P = 0.000001;
+  const hasMythic = FISH.some((f) => f.g === 'mythic' && (f.is || 0) === (S.island || 0));
+  let gk = null;
+  if (R.debugGrade) {
+    gk = R.debugGrade;
+  } else {
+    const roll = Math.random();
+    if (hasMythic && roll < MYTHIC_P) {
+      gk = 'mythic';
+    } else if (roll < (hasMythic ? MYTHIC_P : 0) + LEGEND_P) {
+      gk = 'legend';
+    } else {
+      // 나머지 확률을 일반/희귀/레어에 섬·미끼·행운 기준으로 분배
+      const isl = S.island || 0;
+      const baseW = (b.weights || [75, 20, 5, 0]).slice(0, 3);
+      baseW[1] *= 1 + isl * 0.08 + Math.max(0, st.luck || 0) * 0.02;
+      baseW[2] *= 1 + isl * 0.14 + Math.max(0, st.luck || 0) * 0.04;
+      const total = baseW[0] + baseW[1] + baseW[2];
+      let r = Math.random() * total;
+      gk = r < baseW[0] ? 'common' : r < baseW[0] + baseW[1] ? 'uncommon' : 'rare';
+    }
+  }
   const hour = Math.floor((S.time % 1440) / 60); const ti = timeIndex(hour); const wi = Math.max(0, WEATHER_KEYS.indexOf(S.weather));
-  const cand = FISH.filter((f) => f.g === gk && (f.is || 0) === (S.island || 0));
+  let cand = FISH.filter((f) => f.g === gk && (f.is || 0) === (S.island || 0));
+  if (!cand.length) cand = FISH.filter((f) => (f.is || 0) === (S.island || 0));
   const ws = cand.map((f) => f.w * f.t[ti] * f.wx[wi] * f.z[zone]);
   let tw = 0; for (const v of ws) tw += v;
   let rr = Math.random() * tw; let pi = 0;
@@ -629,17 +699,24 @@ function kgText(kg) { return kg >= 10 ? kg.toFixed(1) : kg.toFixed(2); }
 
 function startBite() {
   const F = R.fish;
-  F.chest = Math.random() < 0.005; // 보물 상자 0.5%
+  F.chest = Math.random() < 0.03; // v1.2.0: 보물 상자 3% 고정
   F.catch = F.chest ? null : rollCatch(F.zone, F.bait || S.equip.bait || 'basic');
   const isLegend = !F.chest && F.catch.grade === 'legend';
-  F.biteT = isLegend ? 2.8 : 2.2; F.biteMax = F.biteT;
+  const isMythic = !F.chest && F.catch.grade === 'mythic';
+  F.biteT = (isMythic ? 3.2 : isLegend ? 2.8 : 2.2); F.biteMax = F.biteT;
   F.state = 'bite'; F.t = 0;
   AudioSys.sfx('bite');
-  spawnParticles(R.particles, F.bob.x, F.bob.y, 16, ['#ffffff', '#bff3ff', '#8fe0ff'], 1.5, 150, 1);
-  R.ripples.push({ x: F.bob.x, y: F.bob.y, r: 4, rMax: 34, life: 0.6, max: 0.6 });
-  R.ripples.push({ x: F.bob.x, y: F.bob.y, r: 2, rMax: 22, life: 0.45, max: 0.45 });
-  R.shake = isLegend ? 0.5 : 0.2;
-  if (isLegend) {
+  spawnParticles(R.particles, F.bob.x, F.bob.y, isMythic ? 48 : isLegend ? 36 : 16,
+    isMythic ? ['#ff70ff', '#70f3ff', '#ffe047', '#ffffff'] : isLegend ? ['#ffe047', '#fff5b8', '#ff9e3d', '#ffffff'] : ['#ffffff', '#bff3ff', '#8fe0ff'],
+    isMythic ? 2.4 : isLegend ? 2.0 : 1.5, isMythic ? 220 : isLegend ? 185 : 150, 1);
+  R.ripples.push({ x: F.bob.x, y: F.bob.y, r: 4, rMax: isMythic ? 56 : isLegend ? 46 : 34, life: 0.75, max: 0.75 });
+  R.ripples.push({ x: F.bob.x, y: F.bob.y, r: 2, rMax: isMythic ? 42 : isLegend ? 32 : 22, life: 0.55, max: 0.55 });
+  if (isLegend || isMythic) R.ripples.push({ x: F.bob.x, y: F.bob.y, r: 6, rMax: isMythic ? 72 : 58, life: 0.9, max: 0.9 });
+  R.shake = isMythic ? 0.9 : isLegend ? 0.65 : 0.2;
+  if (isMythic) {
+    AudioSys.sfx('mythicSting'); AudioSys.setTrack('mythic');
+    banner('신화의 입질!!', FISH[F.catch.sp].n + ' — 온 바다의 전설이 깨어났어요!!', 3.2, 'mythic');
+  } else if (isLegend) {
     AudioSys.sfx('legendSting'); AudioSys.setTrack('heroic');
     banner('전설의 입질!!', FISH[F.catch.sp].n + ' — 지금 바로 눌러서 낚아 올려요!', 2.6, 'legend');
   }
@@ -788,8 +865,9 @@ function updateMinigame(dt) {
         if (mg.hearts <= 0) { mgFail(); return; }
       }
     }
+    // v1.2.0: 하트가 1개라도 남아 있으면 모든 노트가 끝났을 때 성공 처리 (1개 틀려도 즉사하던 버그 수정)
     if (mg.hits + mg.notes.filter((n) => n.missed).length >= mg.need && mg.notes.every((n) => n.hit || n.missed)) {
-      if (mg.hits >= mg.need) { mgSuccess(); return; }
+      if (mg.hearts > 0) { mgSuccess(); return; }
       else { mgFail(); return; }
     }
   } else if (mg.style === 'reel') {
@@ -932,7 +1010,8 @@ function pickFlopped(fl) {
     bestKg: Math.max(prev ? prev.bestKg : 0, fl.kg),
     bestPrice: Math.max(prev ? prev.bestPrice : 0, fl.price),
   };
-  S.counters.caught++; S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
+  S.counters.caught++;
+  if (typeof onAutoTourCatch === "function" && typeof f !== "undefined") onAutoTourCatch(f, cm || 0); S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
   questEvent('catch_any');
   if (fl.grade !== 'common') questEvent('catch_uncommon');
   if (isNew) questEvent('dex_new');
@@ -957,17 +1036,38 @@ function openChestAt(fl) {
   S.counters.chests++;
   const r = Math.random();
   AudioSys.sfx('chest'); spawnStars(fl.x, fl.y - 14, 20);
-  if (r < 0.55) {
-    const amt = randInt(60, 260);
+  if (r < 0.50) {
+    const amt = randInt(80, 320);
     S.coins += amt; S.counters.earned += amt;
-    toast('보물 상자: 금화 +' + amt + 'G!', 'good');
-  } else if (r < 0.9499) {
+    toast('보물 상자 (50%): 금화 +' + amt + 'G!', 'good');
+  } else if (r < 0.78) {
     const n = randInt(1, 3);
     addTrash(n);
-    toast('보물 상자: 쓰레기 ×' + n + '… 재활용 기계에 넣어 토큰으로 바꾸자', 'info');
+    toast('보물 상자 (28%): 쓰레기 ×' + n + '… 재활용 기계에 넣어 토큰으로 바꾸자', 'info');
+  } else if (r < 0.91) {
+    if (Math.random() < 0.65) { addBait('pro', 2); toast('보물 상자 (13%): 고급 미끼 ×2!', 'good'); }
+    else { addBait('golden', 1); toast('보물 상자 (13%): 희귀 황금 미끼 ×1!!', 'legend'); }
+  } else if (r < 0.9799) {
+    const amt = randInt(400, 900);
+    S.coins += amt; S.counters.earned += amt;
+    toast('보물 상자 (7%): 대량 금화 +' + amt + 'G!!', 'good');
   } else if (r < 0.9999) {
-    addBait('golden', 2);
-    toast('보물 상자: 희귀 황금 미끼 ×2!!', 'legend');
+    // 5%: 플레이어 성별에 맞는 보물상자 전용 히든 코디 세트 풀!
+    const g = (S.look && S.look.gender === 'f') ? 'f' : 'm';
+    const pool = (typeof chV7SetList === 'function')
+      ? chV7SetList(g).filter((s) => s.source === 'chest' && !chV7IsOwned(g, s.id))
+      : [];
+    if (pool.length && typeof chV7Unlock === 'function') {
+      const sObj = pool[Math.floor(Math.random() * pool.length)];
+      chV7Unlock(g, sObj.id);
+      banner('보물 상자 대박! (5%)', '히든 코디 세트 [' + sObj.name + '] 획득!! 내 옷장에서 입어 보세요', 4.5, 'legend');
+      AudioSys.sfx('legendCaught');
+      toast('히든 의상 [' + sObj.name + '] 해금!!', 'legend');
+    } else {
+      S.coins += 1200; S.counters.earned += 1200;
+      addBait('golden', 2);
+      toast('보물 상자 대박! 중복 보상: +1,200G & 황금 미끼 ×2', 'legend');
+    }
   } else {
     if (!S.owned.rods.pirate) { S.owned.rods.pirate = true; S.equip.rod = 'pirate'; }
     S.counters.pirateTitle = true;
@@ -982,7 +1082,7 @@ function openChestAt(fl) {
 /* ============================================================
    상호작용 (F 통합)
    ============================================================ */
-function npcVisible(n) { return !n.hidden || isSecretFound(S.island || 0); }
+function npcVisible(n) { return !n.hidden || (typeof hiddenVisible === 'function' ? hiddenVisible(n) : isSecretFound(S.island || 0)); }
 function findNearestNPC() {
   let best = null, bd = 1e9;
   for (const n of R.npcs) {
@@ -1026,7 +1126,7 @@ function interactAction() {
 }
 function activateObject(o) {
   if (o.id === 'shop') { const mina = R.npcs.find((n) => n.id === 'mina'); if (mina) talkToNPC(mina); }
-  else if (o.id === 'wardrobe') enterWardrobe();
+  else if (o.id === 'wardrobe') enterWardrobe('owned');
   else if (o.id === 'recycle') openModal('recycle');
   else if (o.id === 'ferry') { const c = R.npcs.find((n) => n.id === 'captain'); if (c) talkToNPC(c); }
 }

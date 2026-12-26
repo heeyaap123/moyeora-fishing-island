@@ -38,7 +38,7 @@ const AudioSys = {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
     const calmG = this.isCalmTrack(name) ? 0.62 : 0.0;
-    const heroG = name === 'heroic' ? 0.80 : 0.0;
+    const heroG = (name === 'heroic' || name === 'mythic') ? 0.88 : 0.0;
     this.calmBus.gain.cancelScheduledValues(t);
     this.heroicBus.gain.cancelScheduledValues(t);
     this.calmBus.gain.setTargetAtTime(calmG, t, instant ? 0.02 : 0.16);
@@ -81,15 +81,16 @@ const AudioSys = {
     const c = this.ctx; if (!c || c.state !== 'running') { if (c) this.nextTime = Math.max(this.nextTime, c.currentTime); return; }
     let guard = 0;
     while (this.nextTime < c.currentTime + 0.14 && guard++ < 12) {
-      if (this.track === 'heroic') this.playHeroic(this.step, this.nextTime);
+      if (this.track === 'mythic') this.playMythic(this.step, this.nextTime);
+      else if (this.track === 'heroic') this.playHeroic(this.step, this.nextTime);
       else if (this.track === 'calm') this.playCalm(this.step, this.nextTime);
       else if (this.track === 'calm1') this.playCalm1(this.step, this.nextTime);
       else if (this.track === 'calm2') this.playCalm2(this.step, this.nextTime);
       else if (this.track === 'calm3') this.playCalm3(this.step, this.nextTime);
       else if (this.track === 'title') this.playTitle(this.step, this.nextTime);
-      const sd = this.track === 'heroic' ? (60 / 140) / 4 : (60 / 86) / 2;
+      const sd = this.track === 'mythic' ? (60 / 156) / 4 : this.track === 'heroic' ? (60 / 140) / 4 : (60 / 86) / 2;
       this.nextTime += sd; this.step++;
-      const per = this.track === 'heroic' ? 16 : 8;
+      const per = (this.track === 'heroic' || this.track === 'mythic') ? 16 : 8;
       if (this.step >= per) { this.step = 0; this.bar++; }
     }
   },
@@ -198,6 +199,25 @@ const AudioSys = {
     }
     if (step % 4 === 2) this.noise(bus, t, 0.05, 0.035, 7000, 0, 'highpass');
   },
+  /* 신화 전용 테마 — 156 BPM 반짝이는 아르페지오 & 웅장한 5도 */
+  playMythic(step, t) {
+    const bus = this.heroicBus; const bar = this.bar % 4; const ch = this.bar % 4;
+    const CH = [[62, 66, 69, 74], [59, 62, 66, 71], [67, 71, 74, 79], [64, 68, 71, 76]];
+    const BASS = [38, 35, 43, 40];
+    const chord = CH[ch];
+    const barDur = (60 / 156) * 4;
+    if (step === 0) {
+      for (const n of chord) {
+        this.osc(bus, midi(n), t, barDur * 0.96, 'sawtooth', 0.05, { attack: 0.04, hold: 0.25, sustain: 0.78, filter: 'lowpass', filterFreq: 1300, filterTo: 2400 });
+      }
+      this.osc(bus, midi(BASS[ch]), t, barDur * 0.95, 'triangle', 0.24, { attack: 0.01 });
+    }
+    if (step % 4 === 0) this.osc(bus, 120, t, 0.28, 'sine', 0.36, { to: 46, glide: 0.22, attack: 0.004 });
+    const ARP = [0, 2, 1, 3, 2, 3, 1, 2, 0, 3, 2, 1, 3, 2, 1, 3];
+    this.osc(bus, midi(chord[ARP[step]] + 12), t, 0.16, 'triangle', 0.065, { attack: 0.002 });
+    this.osc(bus, midi(chord[ARP[step]] + 24), t, 0.11, 'sine', 0.032, { attack: 0.002 });
+    if (step % 2 === 1) this.noise(bus, t, 0.045, 0.03, 8200, 0, 'highpass');
+  },
   sfx(name) {
     const c = this.ctx; if (!c || !this.ready) return;
     if (c.state === 'suspended') { c.resume().catch(() => { }); }
@@ -217,6 +237,13 @@ const AudioSys = {
         this.osc(b, 392, t, 1.0, 'triangle', 0.12, { attack: 0.01 });
         this.noise(b, t, 0.9, 0.12, 5200, 2000, 'highpass');
         this.osc(b, 110, t, 0.45, 'sine', 0.5, { to: 44 });
+        break;
+      case 'mythicSting':
+        [196, 293.7, 392, 523.3, 659.3, 784].forEach((fr, i) => {
+          this.osc(b, fr, t + i * 0.06, 1.25, 'sawtooth', 0.09, { attack: 0.01, filter: 'lowpass', filterFreq: 1400, filterTo: 3600 });
+        });
+        this.noise(b, t, 1.1, 0.15, 6500, 2800, 'highpass');
+        this.osc(b, 130, t, 0.55, 'sine', 0.5, { to: 44 });
         break;
       case 'caught': [72, 76, 79, 84, 88].forEach((n, i) => this.osc(b, midi(n), t + i * 0.07, 0.34, 'triangle', 0.15, { attack: 0.004 })); this.osc(b, midi(96), t + 0.35, 0.5, 'sine', 0.07); break;
       case 'legendCaught': [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => this.osc(b, midi(n), t + i * 0.085, 0.5, 'sawtooth', 0.085, { attack: 0.006, filter: 'lowpass', filterFreq: 2800 })); this.noise(b, t + 0.1, 0.8, 0.09, 6000, 3000, 'highpass'); break;
