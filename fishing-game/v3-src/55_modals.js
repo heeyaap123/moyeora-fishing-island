@@ -778,6 +778,7 @@ function enterWardrobe() {
   R.curtain = { phase: 'close', t: 0, preX: p.x, preY: p.y, preDir: p.dir };
   if (R.held >= 0) setHeld(-1, true);
   R.tempLook = Object.assign({}, normalizeLook(S.look));
+  R.wdBaseEquip = { bracelet: S.equip.bracelet || null, necklace: S.equip.necklace || null };
   R.previewDir = 'down';
   AudioSys.sfx('curtain');
 }
@@ -812,7 +813,7 @@ function renderWardrobeModal() {
     '<div class="wd-body"><div class="wd-left"><canvas id="wd-prev" width="300" height="430"></canvas>' +
     '<div class="rot-row"><button id="wd-rot-l" class="rot-btn" type="button" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기">◀</button><span id="wd-dir-label" class="rot-label">정면</span><button id="wd-rot-r" class="rot-btn" type="button" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기">▶</button></div>' +
     '<div class="wd-preview-name" id="wd-name"></div></div>' +
-    '<div class="wd-right"><div id="wd-palettes"></div><div id="wd-accs" class="wd-accs"></div></div></div>' +
+    '<div class="wd-right"><div id="wd-palettes"></div><div id="wd-accs" class="wd-accs"></div><div id="wd-stats" class="wd-stats"></div></div></div>' +
     '<div class="wd-foot"><span class="wd-hint">의상 세트를 누르면 통째로 갈아입혀져요 · ◀ ▶ 로 360° 회전!</span><button class="btn primary" id="wd-done">나갈래요 (커튼 열기)</button></div></div></div>';
   $('#wd-close').onclick = () => exitWardrobe();
   $('#wd-done').onclick = () => exitWardrobe();
@@ -824,7 +825,51 @@ function renderWardrobeModal() {
   renderDressUpEditor($('#wd-palettes'), R.tempLook, () => { buildPlayerSprites(R.tempLook); });
   // 악세사리(팔찌·목걸이)도 꼬까 옷장에서만 장착/교체 (보유한 것만)
   renderWardrobeAccEditor();
+  renderWardrobeStats();
   const nm = $('#wd-name'); if (nm) nm.textContent = S.nick;
+}
+function calcStatsFor(eq) {
+  const st = { luck: 0, castSpeed: 0, moveSpeed: 0, sellBonus: 0, gullGrace: 0, stability: 0, pickupRange: 40 };
+  const add = (src) => { if (!src) return; for (const k in src) st[k] = (st[k] || 0) + src[k]; };
+  if (S.equip.rod && RODS[S.equip.rod]) add(RODS[S.equip.rod].stats);
+  for (const slot of ['bracelet', 'necklace']) {
+    const id = eq && eq[slot];
+    if (id && ACCS[id]) add(ACCS[id].stats);
+  }
+  return st;
+}
+function renderWardrobeStats() {
+  const box = $('#wd-stats'); if (!box) return;
+  const baseEq = R.wdBaseEquip || { bracelet: null, necklace: null };
+  const curEq = { bracelet: S.equip.bracelet || null, necklace: S.equip.necklace || null };
+  const b = calcStatsFor(baseEq);
+  const c = calcStatsFor(curEq);
+  const defs = [
+    ['luck', '행운', ''],
+    ['castSpeed', '캐스팅 속도', '%'],
+    ['moveSpeed', '이동 속도', '%'],
+    ['sellBonus', '판매가 보너스', '%'],
+    ['gullGrace', '갈매기 유예', '초'],
+    ['pickupRange', '줍기 범위', 'px'],
+  ];
+  let rows = '';
+  for (const [k, label, unit] of defs) {
+    const bv = b[k] || 0, cv = c[k] || 0;
+    const diff = cv - bv;
+    const dStr = diff > 0 ? '<span class="ws-up">+' + (Math.round(diff * 10) / 10) + unit + ' ▲</span>'
+      : diff < 0 ? '<span class="ws-dn">' + (Math.round(diff * 10) / 10) + unit + ' ▼</span>'
+      : '<span class="ws-eq">-</span>';
+    const bvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (bv + unit) : ((bv > 0 ? '+' : '') + bv + unit);
+    const cvTxt = (k === 'pickupRange' || k === 'gullGrace') ? (cv + unit) : ((cv > 0 ? '+' : '') + cv + unit);
+    rows += '<div class="ws-row"><span class="ws-lbl">' + label + '</span><span class="ws-val">' + (diff !== 0 ? '<small class="ws-old">' + bvTxt + '</small> → ' : '') + '<b>' + cvTxt + '</b></span>' + dStr + '</div>';
+  }
+  box.innerHTML = '<div class="ws-head">📊 능력치 비교 <small>(입장 전 ↔ 지금)</small></div>' + rows +
+    '<div class="ws-note">의상·헤어·모자는 꾸미기 전용 · 능력치는 악세사리와 낚싯대에서 올라가요!</div>';
+}
+function accStatShort(a) {
+  if (!a || !a.stats) return '';
+  const map = { luck: '행운', castSpeed: '캐스팅', moveSpeed: '이동', sellBonus: '판매가', gullGrace: '갈매기', pickupRange: '줍기', stability: '안정' };
+  return Object.keys(a.stats).map((k) => (map[k] || k) + ' +' + a.stats[k]).join(' · ');
 }
 function wardrobeAccHTML() {
   let h = '<div class="du-row wd-acc-row"><div class="du-label">악세사리</div><div class="du-chips">';
@@ -834,7 +879,8 @@ function wardrobeAccHTML() {
     h += '<button type="button" class="du-chip' + (!cur ? ' on' : '') + '" data-wacc="' + slot + '" data-v="">' + (slot === 'bracelet' ? '팔찌 없음' : '목걸이 없음') + '</button>';
     for (const id of owned) {
       const a = ACCS[id];
-      h += '<button type="button" class="du-chip wacc-chip' + (cur === id ? ' on' : '') + '" data-wacc="' + slot + '" data-v="' + id + '"><img class="wacc-ic" src="' + accIconURL(slot, id) + '" alt="">' + a.name + '</button>';
+      const stTxt = accStatShort(a);
+      h += '<button type="button" class="du-chip wacc-chip' + (cur === id ? ' on' : '') + '" data-wacc="' + slot + '" data-v="' + id + '" title="' + escHTML(stTxt || a.desc || a.name) + '"><img class="wacc-ic" src="' + accIconURL(slot, id) + '" alt="">' + a.name + (stTxt ? ' <small class="wacc-st">' + escHTML(stTxt) + '</small>' : '') + '</button>';
     }
   }
   h += '</div></div>';
@@ -856,6 +902,7 @@ function renderWardrobeAccEditor() {
       AudioSys.sfx('equip');
       buildPlayerSprites(R.tempLook || S.look);
       renderWardrobeAccEditor();
+      renderWardrobeStats();
       queueSave();
     };
   });
