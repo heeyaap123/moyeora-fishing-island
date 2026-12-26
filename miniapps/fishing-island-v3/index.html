@@ -823,6 +823,52 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
   .trade-req { top: 62px; }
 }
 
+/* ===================== v1.1 채팅 기록 (접이식 · 투명 배경 + 외곽선 글자) ===================== */
+#chatlog { --cl-outline: -1px -1px 0 #1b2430, 1px -1px 0 #1b2430, -1px 1px 0 #1b2430, 1px 1px 0 #1b2430, -2px 0 0 #1b2430, 2px 0 0 #1b2430, 0 -2px 0 #1b2430, 0 2px 0 #1b2430;
+  position: fixed; left: 12px; bottom: 78px; width: 250px; background: transparent; border: none; box-shadow: none; color: #ffffff; z-index: 19; pointer-events: auto; display: flex; flex-direction: column; overflow: hidden; font-family: inherit; }
+#chatlog.hidden { display: none; }
+.cl-head { display: flex; align-items: center; gap: 5px; padding: 0 2px 2px 2px; height: 24px; box-sizing: border-box; cursor: pointer; background: transparent; user-select: none; -webkit-user-select: none; }
+.cl-title { font-size: 11.5px; letter-spacing: .2px; color: #eaf6ff; white-space: nowrap; text-shadow: var(--cl-outline); }
+.cl-unread { font-size: 10.5px; color: #ffd452; margin-left: 2px; opacity: 0; transition: opacity .15s; white-space: nowrap; text-shadow: var(--cl-outline); }
+.cl-unread.on { opacity: 1; }
+.cl-toggle { margin-left: auto; width: 24px; height: 20px; border-radius: 7px; border: 1.5px solid rgba(255, 255, 255, .8); background: rgba(13, 30, 48, .42); color: #ffffff; font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer; padding: 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
+.cl-toggle:hover { background: rgba(40, 88, 122, .65); }
+.cl-body { height: 104px; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; padding: 2px 4px 4px 2px; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; line-height: 1.32; background: transparent; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .55) transparent; overscroll-behavior: contain; }
+#chatlog.collapsed .cl-body { display: none; }
+.cl-body::-webkit-scrollbar { width: 6px; }
+.cl-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .55); border-radius: 4px; }
+.cl-body::-webkit-scrollbar-track { background: transparent; }
+.cl-row { flex: 0 0 auto; word-break: break-word; overflow-wrap: anywhere; text-shadow: var(--cl-outline); }
+.cl-row.cl-sys { color: #cfe9ff; font-size: 10.5px; opacity: .96; padding: 1px 0; }
+.cl-row.cl-me .cl-who { color: #ffe27a; font-weight: bold; }
+.cl-row.cl-friend .cl-who { color: #8fe0ff; font-weight: bold; }
+.cl-row .cl-msg { color: #ffffff; }
+.cl-empty { color: #eaf6ff; font-size: 10.5px; line-height: 1.4; padding: 3px 1px; text-shadow: var(--cl-outline); }
+.cl-badge { position: fixed; left: 10px; bottom: 192px; width: 46px; height: 46px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .9); background: rgba(13, 30, 48, .55); color: #fff; font-size: 21px; box-shadow: 0 3px 0 rgba(0, 0, 0, .45), 0 6px 12px rgba(0, 0, 0, .3); z-index: 19; pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; font-family: inherit; touch-action: manipulation; }
+.cl-badge.hidden { display: none; }
+.cl-badge:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+.cl-badge.has-unread { border-color: #ffd452; }
+.cl-dot { position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #e0443a; border: 1.5px solid rgba(255, 255, 255, .85); color: #fff; font-size: 11px; line-height: 17px; text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+.cl-dot.hidden { display: none; }
+body.chat-open #chatlog { bottom: 190px; }
+body.mg-on #chatlog, body.mg-on #cl-badge { opacity: 0; pointer-events: none; }
+@media (max-width: 700px) {
+  #chatlog { left: 8px; bottom: 192px; width: min(262px, 74vw); }
+  .cl-body { height: 96px; font-size: 11px; }
+  /* 모바일: 채팅 입력창을 조이스틱 위로 올리고(190px) 기록 카드는 그 위(316px)에 — 서로·조이스틱·핫바와 겹치지 않음 */
+  #chatbar { bottom: 190px; }
+  body.chat-open #chatlog { bottom: 316px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  #chatlog { bottom: 66px; width: 228px; }
+  .cl-body { height: 80px; }
+}
+
+/* ===================== v1.1 전체화면 토글 버튼 ===================== */
+.hud-btn.fs-btn { font-size: 17px; line-height: 1; }
+.hud-btn.fs-on { background: linear-gradient(#ffe98c, #ffc93c); color: #3a2412; }
+#set-fs.on { background: linear-gradient(#ffe98c, #ffc93c); color: #3a2412; border-color: #3a2a1c; }
+
 </style>
 </head>
 <body data-screen="title">
@@ -876,6 +922,7 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
       <div id="hud-right">
         <button id="hud-btn-bag" class="hud-btn" title="가방 · 장비 (Tab)">🎒</button>
         <button id="hud-btn-set" class="hud-btn" title="설정 (Esc)">⚙</button>
+        <button id="hud-btn-fs" class="hud-btn fs-btn" type="button" title="전체화면 (F11)" aria-label="전체화면" aria-pressed="false">⛶</button>
         <button id="hud-btn-save" class="hud-btn" title="직접 저장">💾</button>
       </div>
     </div>
@@ -884,6 +931,16 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
     <div id="legend-banner" class="legend-banner hidden"></div>
     <div id="minigame" class="hidden"></div>
     <div id="chatbar" class="hidden"></div>
+    <!-- v1.1: 채팅 기록 (데스크톱: 핫바 왼쪽 위 카드 · 모바일: 💬 배지) -->
+    <div id="chatlog" class="chatlog hidden">
+      <div class="cl-head" id="cl-head">
+        <span class="cl-title">💬 채팅 기록</span>
+        <span class="cl-unread" id="cl-unread"></span>
+        <button class="cl-toggle" id="cl-toggle" type="button" title="채팅 기록 접기" aria-label="채팅 기록 접기/펼치기" aria-expanded="true">▾</button>
+      </div>
+      <div class="cl-body" id="cl-body"></div>
+    </div>
+    <button id="cl-badge" class="cl-badge hidden" type="button" title="채팅 기록 열기" aria-label="채팅 기록 열기">💬<span class="cl-dot hidden" id="cl-dot">0</span></button>
     <div id="hotbar"></div>
     <div id="touch-ui" class="hidden">
       <div id="joy"><div id="joy-knob"></div></div>
@@ -1126,6 +1183,8 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
       this._moveTimer = null;
       this._lastMoveSentAt = 0;
       this._isReconnect = false;
+      // v1.1: 내 낚시 모션 상태 { fishing, bx, by, rod } (null 이면 전송 안 함 = 구버전과 동일한 move 페이로드)
+      this.fishState = null;
     }
 
     /* ---------------- 이벤트 ---------------- */
@@ -1299,7 +1358,11 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
 
         case 'move': {
           const p = this.others.get(msg.id);
-          if (p) { p.x = msg.x; p.y = msg.y; p.dir = msg.dir; p.moving = msg.moving; }
+          if (p) {
+            p.x = msg.x; p.y = msg.y; p.dir = msg.dir; p.moving = msg.moving;
+            // v1.1: 낚시 모션 상태(선택 필드) — 있으면 친구 캐릭터 낚시 렌더에 반영
+            if (msg.fishing !== undefined) { p.fishing = msg.fishing; p.bx = msg.bx; p.by = msg.by; p.rod = msg.rod || null; }
+          }
           this._emit('move', msg);
           return;
         }
@@ -1374,10 +1437,41 @@ body.mg-on #toasts { top: 96px; bottom: auto; }
       return this._rawSend(Object.assign({}, payload || {}, { t }));
     }
 
-    /** 이동 (80ms 스로틀 · 마지막 위치는 예약 전송되어 끊김 없음) */
-    move(x, y, dir, moving) {
-      this._pendingMove = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+    /** 이동 (80ms 스로틀 · 마지막 위치는 예약 전송되어 끊김 없음)
+     *  v1.1: fishState 가 있으면 move 페이로드에 fishing/bx/by/rod 를 함께 싣는다 (없으면 예전과 동일) */
+    move(x, y, dir, moving, fish) {
+      if (fish !== undefined) this.fishState = fish || null;
+      const pm = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+      if (this.fishState) {
+        pm.fishing = this.fishState.fishing || 'idle';
+        pm.bx = this.fishState.bx || 0; pm.by = this.fishState.by || 0; pm.rod = this.fishState.rod || null;
+      }
+      this._pendingMove = pm;
       this._flushMove();
+    }
+
+    /** v1.1: 낚시 상태 전이(cast/wait/bite/mini/idle)를 가능한 즉시 전송 — 서버 최소 간격(15ms)만 지킨다 */
+    setFish(fish, x, y, dir, moving) {
+      this.fishState = fish || null;
+      if (!this.joined || !this.ws || this.ws.readyState !== 1) return false;
+      const pm = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+      if (this.fishState) {
+        pm.fishing = this.fishState.fishing || 'idle';
+        pm.bx = this.fishState.bx || 0; pm.by = this.fishState.by || 0; pm.rod = this.fishState.rod || null;
+      }
+      this._pendingMove = pm;
+      const now = Date.now();
+      if (now - this._lastMoveSentAt >= 16) {
+        if (this._moveTimer) { clearTimeout(this._moveTimer); this._moveTimer = null; }
+        this._lastMoveSentAt = now;
+        this._pendingMove = null;
+        return this.send('move', pm);
+      }
+      if (!this._moveTimer) {
+        this._moveTimer = setTimeout(() => { this._moveTimer = null; this._flushMove(); }, 20);
+        if (this._moveTimer.unref) this._moveTimer.unref();
+      }
+      return true;
     }
     _flushMove() {
       if (!this._pendingMove) return;
@@ -2218,6 +2312,7 @@ const AudioSys = {
       case 'legendCaught': [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => this.osc(b, midi(n), t + i * 0.085, 0.5, 'sawtooth', 0.085, { attack: 0.006, filter: 'lowpass', filterFreq: 2800 })); this.noise(b, t + 0.1, 0.8, 0.09, 6000, 3000, 'highpass'); break;
       case 'fail': [64, 60, 57, 52].forEach((n, i) => this.osc(b, midi(n), t + i * 0.09, 0.26, 'sawtooth', 0.075, { attack: 0.006, filter: 'lowpass', filterFreq: 1200 })); break;
       case 'pickup': this.osc(b, 784, t, 0.1, 'triangle', 0.16); this.osc(b, 1046, t + 0.08, 0.18, 'triangle', 0.16); break;
+      case 'trashPick': this.osc(b, 523, t, 0.08, 'triangle', 0.085); this.osc(b, 698, t + 0.07, 0.14, 'sine', 0.075); this.noise(b, t, 0.07, 0.035, 2600, 1200, 'bandpass', 1.4); break;
       case 'coin': this.osc(b, 1320, t, 0.1, 'triangle', 0.13); this.osc(b, 1760, t + 0.06, 0.2, 'triangle', 0.12); break;
       case 'buy': this.osc(b, 660, t, 0.09, 'triangle', 0.12); this.osc(b, 990, t + 0.07, 0.09, 'triangle', 0.12); this.osc(b, 1320, t + 0.14, 0.2, 'triangle', 0.12); break;
       case 'deny': this.osc(b, 180, t, 0.16, 'square', 0.1, { to: 120, filter: 'lowpass', filterFreq: 800 }); break;
@@ -3441,24 +3536,28 @@ function drawChest(g, x, y, t, glow) {
   g.fillStyle = '#ffe89a'; g.fillRect(x0 + 2, y0 + 2, 4, 2);
 }
 
-/* ---------------- 이름표 & 말풍선 (캔버스) ---------------- */
+/* ---------------- 이름표 & 말풍선 (캔버스 · v1.1: 배경 박스 없이 외곽선 글자만) ---------------- */
 function drawNameTag(g, x, y, text, opt) {
   opt = opt || {};
   const fs = opt.fs || 11;
+  g.save();
   g.font = 'bold ' + fs + 'px NeoDunggeunmo, monospace';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const tw = g.measureText(text).width;
-  const padX = 5, h = fs + 5;
-  const bx = Math.round(x - tw / 2 - padX), by = Math.round(y - h);
-  g.fillStyle = 'rgba(24,32,44,0.72)';
-  g.fillRect(bx, by, tw + padX * 2, h);
+  const tx = Math.round(x), ty = Math.round(y - (fs + 5) / 2 + 0.5);
+  // 배경 박스/알약 없이 — 어두운 외곽선(strokeText) + 밝은 글자로 모래·물 위 어디서도 또렷하게
+  g.lineJoin = 'round'; g.miterLimit = 2;
+  g.lineWidth = 3;
+  g.strokeStyle = opt.stroke || '#1b2430';
+  g.strokeText(text, tx, ty);
   g.fillStyle = opt.col || '#fff8e6';
-  g.fillText(text, Math.round(x), Math.round(y - h / 2 + 0.5));
+  g.fillText(text, tx, ty);
+  g.restore();
 }
 
 function drawBubble(g, x, y, text, opt) {
   opt = opt || {};
   const fs = 12;
+  g.save();
   g.font = 'bold ' + fs + 'px NeoDunggeunmo, monospace';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // 줄바꿈
@@ -3469,17 +3568,19 @@ function drawBubble(g, x, y, text, opt) {
     if (g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
   }
   if (cur) lines.push(cur);
-  let w = 0; for (const l of lines) w = Math.max(w, g.measureText(l).width);
-  const bw = Math.ceil(w + 18), bh = lines.length * (fs + 4) + 12;
-  const bx = Math.round(x - bw / 2), by = Math.round(y - bh);
-  // 꼬리
-  g.fillStyle = '#3a2a22';
-  g.beginPath(); g.moveTo(x - 6, by + bh - 1); g.lineTo(x, by + bh + 8); g.lineTo(x + 6, by + bh - 1); g.closePath(); g.fill();
-  g.fillStyle = '#fffaf0'; g.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
-  g.strokeStyle = '#3a2a22'; g.lineWidth = 2.5; g.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-  g.fillStyle = '#fffaf0'; g.fillRect(bx + 3, by + bh - 3.5, bw - 6, 3);
-  g.fillStyle = opt.col || '#3a2a22';
-  lines.forEach((l, i) => g.fillText(l, x, by + 8 + i * (fs + 4) + fs / 2 - 1));
+  // 배경 박스·꼬리 없이 — 글자만 외곽선과 함께 떠 있게 (y 는 기존 말풍선 아랫변 기준)
+  const lh = fs + 4;
+  const y0 = Math.round(y - lines.length * lh + lh / 2);
+  g.lineJoin = 'round'; g.miterLimit = 2;
+  g.lineWidth = 3.4;
+  g.strokeStyle = opt.stroke || '#1b2430';
+  g.fillStyle = opt.col || '#ffffff';
+  for (let i = 0; i < lines.length; i++) {
+    const ly = y0 + i * lh;
+    g.strokeText(lines[i], x, ly);
+    g.fillText(lines[i], x, ly);
+  }
+  g.restore();
 }
 
 /* ---------------- 상호작용 프롬프트 ---------------- */
@@ -3866,6 +3967,8 @@ function tickWorld(dt) {
     } else if (writeSave(true)) { toast('자동 저장 완료 (30분마다)', 'good'); }
     updateHUD();
   }
+  // v1.1: 해변 쓰레기 — 현재 섬에 60~90초마다 1개씩 밀려온다 (최대 4개)
+  beachTick(dt);
 }
 function rollWeather() {
   const r = Math.random();
@@ -4510,6 +4613,8 @@ function interactAction() {
   if (F.state === 'cast' || F.state === 'wait' || F.state === 'mg') return;
   const fl = nearestFlopInRange();
   if (fl) { pickFlopped(fl); return; }
+  const btr = nearestBeachTrash();
+  if (btr) { pickBeachTrash(btr); return; }
   const npc = findNearestNPC();
   if (npc) { talkToNPC(npc); return; }
   const obj = findNearestObject();
@@ -4530,8 +4635,10 @@ function updatePrompt() {
   const fl = nearestFlopInRange();
   if (fl) { tgt = fl; key = 'F 줍기' + (fl.chest ? ' (보물!)' : ''); }
   else if (!R.mg && R.fish.state === 'idle') {
+    const btr = nearestBeachTrash();
     const npc = findNearestNPC();
-    if (npc) { tgt = npc; key = 'F 대화'; }
+    if (btr) { tgt = btr; key = 'F 줍기 (쓰레기)'; }
+    else if (npc) { tgt = npc; key = 'F 대화'; }
     else { const o = findNearestObject(); if (o) { tgt = o; key = 'F ' + (o.id === 'wardrobe' ? '옷장' : o.id === 'recycle' ? '재활용' : o.id === 'ferry' ? '나룻배' : '상점'); } }
   }
   R.promptTarget = tgt; R.promptKey = key;
@@ -4544,6 +4651,184 @@ let _saveDebounce = null;
 function queueSave() {
   if (R.autoSaveT) clearTimeout(R.autoSaveT);
   R.autoSaveT = setTimeout(() => { if (S && R.started) writeSave(true); R.autoSaveT = null; }, 1500);
+}
+
+/* ===== 43_beach.js ===== */
+/* ============================================================
+   43_beach — v1.1 해변에 밀려온 쓰레기 (소프트락 구제)
+   · 섬마다 모래 해변(걷기 가능 · 물 아님 · 건물/오브젝트/NPC 와 떨어진 곳)에만 스폰
+   · 첫 입장 시 2개, 이후 60~90초마다 1개씩 (섬 최대 4개)
+   · F 키 / 클릭으로 줍기 → 기존 가방 쓰레기(addTrash) +1 → 재활용 기계 → 토큰 → 기본 미끼 흐름 그대로
+   ============================================================ */
+const BEACH_MAX = 4;
+const BEACH_TYPES = ['bottle', 'can', 'glass', 'buoy', 'weed'];
+const BEACH_TRASH_NAME = { bottle: '플라스틱 병', can: '빈 캔', glass: '유리병', buoy: '낡은 부표', weed: '해초 뭉치' };
+// 섬별 '검증된 모래 해변' 후보 좌표 — 마스크(걷기·물)와 맵 이미지로 직접 확인한 자리만 사용하고,
+// 스폰 직전에 beachSpotValid() 로 한 번 더 검사한다.
+const BEACH_SPOTS = [
+  [[362, 466], [474, 50], [178, 514], [714, 266], [42, 538], [1058, 322], [1130, 434]],
+  [[354, 482], [194, 530], [722, 282], [42, 538], [1058, 482], [1018, 298], [1210, 250], [1234, 530]],
+  [[314, 498], [474, 42], [162, 514], [706, 258], [1066, 378], [1266, 434]],
+  [[354, 466], [466, 42], [42, 530], [226, 514], [706, 258], [1066, 378]],
+];
+const BEACH_TRASH = [[], [], [], []];   // island → [{ id, kind:'beach', x, y, type, seed, born }]
+const BEACH_NEXT = [0, 0, 0, 0];        // island → 다음 밀려옴까지 남은 시간(초)
+const BEACH_EL = [0, 0, 0, 0];          // island → 경과 시간(초)
+const BEACH_INITED = [false, false, false, false];
+let _beachSeq = 0;
+
+function beachSpotValid(x, y) {
+  // 1) 걷기 가능 + 물 아님 (20_assets 의 마스크 판정 walkAt/waterAt 그대로) — 8px 반경도 막힘 없이 걷기 가능해야 함
+  for (let dy = -8; dy <= 8; dy += 4) {
+    for (let dx = -8; dx <= 8; dx += 4) {
+      if (!walkAt(x + dx, y + dy) || waterAt(x + dx, y + dy)) return false;
+    }
+  }
+  // 2) 상점·옷장·재활용 기계·나룻배 반경 밖
+  for (const o of (WORLD.objects || [])) if (Math.hypot(x - o.x, y - o.y) < o.r + 22) return false;
+  // 3) NPC 와 너무 가깝지 않게 (F 프롬프트가 대화에 뺏기지 않도록)
+  for (const n of (R.npcs || [])) if (Math.hypot(x - n.x, y - n.y) < 54) return false;
+  return true;
+}
+function beachSpotsFree(island) {
+  const out = [];
+  for (const [x, y] of (BEACH_SPOTS[island] || [])) {
+    if (!beachSpotValid(x, y)) continue;
+    if (BEACH_TRASH[island].some((t) => Math.hypot(t.x - x, t.y - y) < 44)) continue;
+    out.push([x, y]);
+  }
+  return out;
+}
+function beachSpawn(island, nearSpawn) {
+  const free = beachSpotsFree(island);
+  if (!free.length) return null;
+  let pick;
+  if (nearSpawn) {
+    const sp = (WORLD.spawn) || { x: 424, y: 312 };
+    free.sort((a, b) => Math.hypot(a[0] - sp.x, a[1] - sp.y) - Math.hypot(b[0] - sp.x, b[1] - sp.y));
+    pick = free[0];
+  } else pick = free[Math.floor(Math.random() * free.length)];
+  const last = BEACH_TRASH[island][BEACH_TRASH[island].length - 1];
+  let type = BEACH_TYPES[Math.floor(Math.random() * BEACH_TYPES.length)];
+  if (last && last.type === type) type = BEACH_TYPES[(BEACH_TYPES.indexOf(type) + 1) % BEACH_TYPES.length];
+  const item = { id: ++_beachSeq, kind: 'beach', x: pick[0], y: pick[1], type: type, seed: Math.random() * 10, born: R.t || 0 };
+  BEACH_TRASH[island].push(item);
+  return item;
+}
+
+/** 섬 진입 시 — 첫 입장이면 모래사장에 2개를 바로 스폰하고, 60~90초 타이머를 시작한다 */
+function beachOnEnter(island) {
+  island = clamp(island | 0, 0, 3);
+  if (BEACH_INITED[island]) return;
+  BEACH_INITED[island] = true;
+  beachSpawn(island, true); beachSpawn(island, true);
+  BEACH_NEXT[island] = rand(60, 90);
+  BEACH_EL[island] = 0;
+}
+
+/** 매 프레임 — 현재 섬에서 60~90초마다 1개씩 (최대 4개) 새로 밀려온다 */
+function beachTick(dt) {
+  if (!S || !R.started) return;
+  const island = clamp(S.island | 0, 0, 3);
+  if (!BEACH_INITED[island]) beachOnEnter(island);
+  BEACH_EL[island] += dt;
+  if (BEACH_EL[island] >= BEACH_NEXT[island]) {
+    BEACH_EL[island] = 0;
+    BEACH_NEXT[island] = rand(60, 90);
+    if (BEACH_TRASH[island].length < BEACH_MAX) beachSpawn(island, false);
+  }
+}
+
+function beachList() { return S ? BEACH_TRASH[clamp(S.island | 0, 0, 3)] : []; }
+function nearestBeachTrash(range) {
+  const r = range || 34;
+  let best = null, bd = r * r;
+  for (const t of beachList()) {
+    const dx = t.x - R.player.x, dy = t.y - R.player.y, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+function beachTrashAtWorld(x, y) {
+  for (const t of beachList()) {
+    if (Math.abs(t.x - x) <= 16 && Math.abs(t.y - y) <= 16 && Math.hypot(t.x - R.player.x, t.y - R.player.y) <= 44) return t;
+  }
+  return null;
+}
+function pickBeachTrash(t) {
+  if (!t) return false;
+  const island = clamp(S.island | 0, 0, 3);
+  const arr = BEACH_TRASH[island];
+  const i = arr.indexOf(t); if (i < 0) return false;
+  const added = addTrash(1);            // 기존 '쓰레기' 가방 아이템과 같은 칸에 쌓인다 (재활용 기계가 그대로 인식)
+  if (!added) { toast('가방이 가득 찼어요! 재활용 기계에서 쓰레기를 토큰으로 바꿔 주세요', 'bad'); AudioSys.sfx('deny'); return false; }
+  arr.splice(i, 1);
+  S.counters.trashPicked = (S.counters.trashPicked | 0) + 1;
+  AudioSys.sfx('trashPick');
+  spawnParticles(R.particles, t.x, t.y - 4, 7, ['#ffffff', '#bff3ff', '#ffe9a8'], 0.8, 120, 0.9);
+  toast('해변 쓰레기를 주웠어요! (재활용 기계에서 미끼로 교환 가능)', 'good');
+  updateHotbar(); queueSave();
+  return true;
+}
+
+/* ---------------- 렌더: 밀려온 쓰레기 (작은 픽셀아트 · 파도에 살짝 흔들림) ---------------- */
+function drawBeachTrash(g, R, t) {
+  const arr = beachList();
+  for (const tr of arr) drawTrashSprite(g, tr.type, tr.x, tr.y, t, tr.seed);
+}
+function drawTrashSprite(g, type, x, y, t, seed) {
+  const bob = Math.sin(t * 2.2 + seed) * 1.2;       // 파도에 살짝 흔들리는 보빙
+  const px = Math.round(x), py = Math.round(y + bob);
+  // 젖은 모래 그림자
+  g.fillStyle = 'rgba(24,58,74,0.28)'; g.beginPath(); g.ellipse(px, y + 2, 9, 3.2, 0, 0, TAU); g.fill();
+  if (type === 'bottle') {
+    // 플라스틱 병 (누워 있음)
+    g.fillStyle = '#3a4a56'; g.fillRect(px - 9, py - 8, 16, 8);
+    g.fillStyle = '#cdeef8'; g.fillRect(px - 8, py - 7, 14, 6);
+    g.fillStyle = '#7fd4ee'; g.fillRect(px - 3, py - 7, 5, 6);
+    g.fillStyle = '#ffffff'; g.fillRect(px - 7, py - 6, 4, 1);
+    g.fillStyle = '#2a6b8a'; g.fillRect(px + 5, py - 6, 2, 3);
+    g.fillStyle = '#e8f8ff'; g.fillRect(px + 6, py - 5, 2, 3);
+  } else if (type === 'can') {
+    // 빈 캔
+    g.fillStyle = '#3a2a1e'; g.fillRect(px - 6, py - 9, 12, 9);
+    g.fillStyle = '#d8dde4'; g.fillRect(px - 5, py - 8, 10, 7);
+    g.fillStyle = '#e0443a'; g.fillRect(px - 5, py - 6, 10, 3);
+    g.fillStyle = '#ffffff'; g.fillRect(px - 4, py - 8, 2, 6);
+    g.fillStyle = '#8a96a2'; g.fillRect(px - 4, py - 2, 8, 1);
+  } else if (type === 'glass') {
+    // 유리병
+    g.fillStyle = '#1e3a2c'; g.fillRect(px - 9, py - 7, 16, 6);
+    g.fillStyle = '#4fbf8a'; g.fillRect(px - 8, py - 6, 13, 4);
+    g.fillStyle = '#8fe8b8'; g.fillRect(px - 6, py - 5, 3, 1);
+    g.fillStyle = '#2a7a58'; g.fillRect(px + 4, py - 6, 4, 3);
+    g.fillStyle = '#d9c38a'; g.fillRect(px + 8, py - 6, 2, 3);
+  } else if (type === 'buoy') {
+    // 낡은 부표
+    g.fillStyle = '#3a2418'; g.beginPath(); g.arc(px, py - 6, 7, 0, TAU); g.fill();
+    g.fillStyle = '#f0883c'; g.beginPath(); g.arc(px, py - 6, 6, 0, TAU); g.fill();
+    g.fillStyle = '#fff3dc'; g.fillRect(px - 6, py - 8, 12, 2);
+    g.fillStyle = '#c95a1c'; g.fillRect(px - 6, py - 4, 12, 1);
+    g.fillStyle = '#ffe9c0'; g.fillRect(px - 3, py - 10, 2, 2);
+    g.fillStyle = '#d9c38a'; g.fillRect(px + 6, py - 7, 3, 2);
+  } else {
+    // 해초 뭉치
+    g.fillStyle = '#143a2a';
+    g.fillRect(px - 7, py - 5, 14, 5);
+    g.fillRect(px - 5, py - 8, 4, 4); g.fillRect(px, py - 10, 3, 6); g.fillRect(px + 3, py - 7, 4, 4);
+    g.fillStyle = '#2f8a5a';
+    g.fillRect(px - 6, py - 4, 11, 3); g.fillRect(px - 4, py - 7, 3, 3); g.fillRect(px + 1, py - 8, 2, 4); g.fillRect(px + 4, py - 6, 2, 3);
+    g.fillStyle = '#63c88a'; g.fillRect(px - 5, py - 6, 2, 1); g.fillRect(px + 1, py - 8, 2, 1);
+  }
+  // 잔물결 반짝임 — 2.6초쯤 주기로 표면을 스르륵 지나간다
+  const ph = ((t * 0.9 + seed * 0.37) % 1 + 1) % 1;
+  if (ph < 0.42) {
+    const a = Math.sin((ph / 0.42) * Math.PI);
+    const gx = px - 10 + (ph / 0.42) * 20;
+    g.fillStyle = 'rgba(255,255,255,' + (a * 0.85).toFixed(2) + ')';
+    g.fillRect(Math.round(gx), py - 6, 2, 2);
+    g.fillRect(Math.round(gx) + 3, py - 3, 1, 1);
+  }
 }
 
 /* ===== 45_island.js ===== */
@@ -4586,6 +4871,8 @@ function applyIsland(i, opts) {
   // NPC 재배치
   R.npcs = [];
   NpcList();
+  // v1.1: 해변 쓰레기 — 첫 입장이면 모래사장에 2개 스폰 (NPC 목록 확정 뒤 검증하도록 여기서 호출)
+  if (R.started) beachOnEnter(i);
   // 플레이어 위치
   const p = R.player;
   const sp = (opts.keepPos && S.pos) ? S.pos : WORLD.spawn;
@@ -5015,23 +5302,32 @@ const EMOTES = ['안녕하세요!', '최고!', '입질이다!!', '대박 🐟', 
 function openChat() {
   if (!R.started || R.modal || R.dialogue || R.curtain || R.mg) return;
   R.chat.open = true;
+  // v1.1: Enter 로 채팅 입력을 열 때 채팅 기록도 함께 깔끔하게 펼쳐 보여 준다
+  document.body.classList.add('chat-open');
+  if (typeof chatLogSetOpen === 'function') chatLogSetOpen(true);
   const bar = $('#chatbar'); bar.classList.remove('hidden');
   renderChatBar();
   const inp = $('#chat-input'); if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 30); }
 }
 function closeChat() {
   R.chat.open = false;
+  document.body.classList.remove('chat-open');
+  // 모바일에서는 입력이 닫히면 기록도 💬 배지로 돌아간다 (데스크톱은 펼쳐 둔 채 유지)
+  if (typeof chatLogBadgeMode === 'function' && chatLogBadgeMode() && typeof chatLogSetOpen === 'function') chatLogSetOpen(false);
   const bar = $('#chatbar'); bar.classList.add('hidden');
   const inp = $('#chat-input'); if (inp) inp.blur();
 }
 function renderChatBar() {
   const bar = $('#chatbar');
+  const openedAt = performance.now();
+  // 모바일에서 💬 버튼 탭의 합성 click 이 방금 뜬 버튼(같은 자리의 보내기 등)에 떨어져 바로 닫히는 것을 무시
+  const fresh = () => performance.now() - openedAt < 280;
   bar.innerHTML = '<div class="chat-row"><input id="chat-input" maxlength="48" placeholder="메시지를 입력하고 Enter…" autocomplete="off">' +
     '<button id="chat-send" class="btn small primary">보내기</button><button id="chat-cancel" class="btn small ghost">닫기</button></div>' +
     '<div class="chat-emotes">' + EMOTES.map((e, i) => '<button class="emote" data-emote="' + i + '">' + e + '</button>').join('') + '</div>';
-  $('#chat-send').onclick = () => sendChat();
-  $('#chat-cancel').onclick = () => closeChat();
-  $$('.emote', bar).forEach((b) => { b.onclick = () => { sendBubble(EMOTES[+b.dataset.emote]); closeChat(); }; });
+  $('#chat-send').onclick = () => { if (fresh()) return; sendChat(); };
+  $('#chat-cancel').onclick = () => { if (fresh()) return; closeChat(); };
+  $$('.emote', bar).forEach((b) => { b.onclick = () => { if (fresh()) return; sendBubble(EMOTES[+b.dataset.emote]); closeChat(); }; });
   const inp = $('#chat-input');
   inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); sendChat(); } else if (e.key === 'Escape') { e.preventDefault(); closeChat(); } };
 }
@@ -5042,6 +5338,8 @@ function sendChat() {
 }
 function sendBubble(text) {
   R.bubble = { text: String(text).slice(0, 48), t: 6, max: 6 };
+  // v1.1: 내가 보낸 말풍선도 채팅 기록에 남긴다
+  if (typeof chatLogPush === 'function') chatLogPush('me', (S && S.nick) || '나', R.bubble.text);
   // v7: 멀티 — 같은 섬 친구들에게 말풍선 채팅 브로드캐스트 (48자 클램프는 어댑터가 한 번 더)
   if (isMultiMode() && isNetJoined()) net.chat(R.bubble.text);
   // 채팅 말풍선을 띄우면 화면 중앙 배너(환영/발견 등)는 바로 내려 말풍선과 겹치지 않게 함
@@ -5183,6 +5481,163 @@ function updateBanner(dt) {
   } else if (!el.classList.contains('hidden')) {
     el.className = 'banner ' + (b.kind || '');
   }
+}
+
+/* ===== 52_chatlog.js ===== */
+/* ============================================================
+   52_chatlog — v1.1 채팅 기록 (최근 50줄 · 스크롤 · 접기)
+   · 내 말풍선(sendBubble) · 친구 말풍선(net 'chat') · 짧은 시스템 알림(입장/퇴장 · 전설 · 거래)
+   · 데스크톱: 핫바 왼쪽 위의 작은 반투명 남색 카드 (헤더 + 접기 버튼 · 기본 펼침)
+   · 모바일(터치): 기본 접힘 — 핫바·조이스틱을 가리지 않는 💬 배지(안 읽음 숫자 점) → 탭하면 열림
+   · 모든 텍스트는 textContent 로만 그려 XSS 안전 · 이미 맨 아래를 보고 있을 때만 자동 스크롤
+   ============================================================ */
+const CHATLOG_MAX = 50;
+let chatLog = [];                       // [{ kind: 'me' | 'friend' | 'sys', nick, text, ts }]
+const CHATLOG_UI = { open: true, unread: 0, inited: false, touch: false };
+
+function chatLogBadgeMode() {
+  if (typeof isTouchMode === 'function' && isTouchMode()) return true;
+  return typeof window !== 'undefined' && window.innerWidth <= 700;
+}
+function chatLogEls() {
+  return {
+    panel: document.getElementById('chatlog'), body: document.getElementById('cl-body'),
+    head: document.getElementById('cl-head'), toggle: document.getElementById('cl-toggle'),
+    badge: document.getElementById('cl-badge'), dot: document.getElementById('cl-dot'),
+    unread: document.getElementById('cl-unread'),
+  };
+}
+function chatLogVisible() {
+  const e = chatLogEls();
+  if (!e.panel) return false;
+  if (e.panel.classList.contains('hidden') || e.panel.classList.contains('collapsed')) return false;
+  return true;
+}
+function chatLogUpdateBadge() {
+  const e = chatLogEls();
+  const n = CHATLOG_UI.unread | 0;
+  if (e.dot) { e.dot.textContent = n > 99 ? '99+' : String(n); e.dot.classList.toggle('hidden', n <= 0); }
+  if (e.unread) { e.unread.textContent = n > 0 ? ('● ' + (n > 99 ? '99+' : n)) : ''; e.unread.classList.toggle('on', n > 0); }
+  if (e.badge) e.badge.classList.toggle('has-unread', n > 0);
+}
+
+/** 패널 열기/닫기 — 데스크톱은 '접힌 헤더 ↔ 펼친 카드', 모바일은 '💬 배지 ↔ 펼친 카드' */
+function chatLogSetOpen(open) {
+  CHATLOG_UI.open = !!open;
+  const e = chatLogEls(); if (!e.panel) return;
+  const badgeMode = chatLogBadgeMode();
+  CHATLOG_UI.touch = badgeMode;
+  if (badgeMode) {
+    e.panel.classList.toggle('hidden', !CHATLOG_UI.open);
+    e.panel.classList.remove('collapsed');
+    if (e.badge) e.badge.classList.toggle('hidden', CHATLOG_UI.open);
+  } else {
+    e.panel.classList.remove('hidden');
+    e.panel.classList.toggle('collapsed', !CHATLOG_UI.open);
+    if (e.badge) e.badge.classList.add('hidden');
+  }
+  if (e.toggle) {
+    e.toggle.textContent = CHATLOG_UI.open ? '▾' : '▸';
+    e.toggle.title = CHATLOG_UI.open ? '채팅 기록 접기' : '채팅 기록 펼치기';
+    e.toggle.setAttribute('aria-expanded', CHATLOG_UI.open ? 'true' : 'false');
+  }
+  if (CHATLOG_UI.open) { CHATLOG_UI.unread = 0; chatLogRender(); }
+  chatLogUpdateBadge();
+}
+function chatLogToggle() { chatLogSetOpen(!CHATLOG_UI.open); }
+
+function chatLogClear() {
+  chatLog.length = 0; CHATLOG_UI.unread = 0;
+  chatLogRender(); chatLogUpdateBadge();
+}
+
+/** 기록 그리기 — textContent 만 사용(HTML 주입 없음). 맨 아래를 보고 있었을 때만 자동 스크롤 */
+function chatLogRender() {
+  const e = chatLogEls(); if (!e.body) return;
+  const body = e.body;
+  const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight <= 28;
+  const keepTop = body.scrollTop;
+  body.textContent = '';
+  if (!chatLog.length) {
+    const em = document.createElement('div');
+    em.className = 'cl-empty';
+    em.textContent = '아직 채팅 기록이 없어요 — Enter 로 대화를 시작해 보세요';
+    body.appendChild(em);
+  }
+  for (let i = 0; i < chatLog.length; i++) {
+    const it = chatLog[i];
+    const row = document.createElement('div');
+    row.className = 'cl-row cl-' + it.kind;
+    if (it.kind === 'sys') {
+      row.textContent = '· ' + it.text;
+    } else {
+      const who = document.createElement('span');
+      who.className = 'cl-who';
+      who.textContent = (it.kind === 'me' ? '나' : (it.nick || '친구')) + ': ';
+      const msg = document.createElement('span');
+      msg.className = 'cl-msg';
+      msg.textContent = it.text;
+      row.appendChild(who); row.appendChild(msg);
+    }
+    body.appendChild(row);
+  }
+  if (nearBottom) body.scrollTop = body.scrollHeight;
+  else body.scrollTop = Math.min(keepTop, Math.max(0, body.scrollHeight - body.clientHeight));
+}
+
+/** 새 줄 추가 (최근 50줄만 유지) */
+function chatLogPush(kind, nick, text) {
+  let t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  if (t.length > 96) t = t.slice(0, 95) + '…';
+  const k = kind === 'sys' ? 'sys' : (kind === 'me' ? 'me' : 'friend');
+  const it = { kind: k, nick: nick ? String(nick).slice(0, 12) : '', text: t, ts: Date.now() };
+  chatLog.push(it);
+  while (chatLog.length > CHATLOG_MAX) chatLog.shift();
+  chatLogRender();
+  if (!chatLogVisible() && k !== 'me') CHATLOG_UI.unread = Math.min(99, CHATLOG_UI.unread + 1);
+  chatLogUpdateBadge();
+  return it;
+}
+
+/** 레이아웃(터치 ↔ 데스크톱) 전환 시 기본 상태로 맞춤 */
+function chatLogSyncLayout(forceCollapse) {
+  const badgeMode = chatLogBadgeMode();
+  if (badgeMode !== CHATLOG_UI.touch || forceCollapse) {
+    CHATLOG_UI.touch = badgeMode;
+    CHATLOG_UI.open = !badgeMode;
+    chatLogSetOpen(CHATLOG_UI.open);
+  }
+}
+
+function initChatLog() {
+  const e = chatLogEls(); if (!e.panel || CHATLOG_UI.inited) return;
+  CHATLOG_UI.inited = true;
+  if (e.toggle) e.toggle.addEventListener('click', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    try { AudioSys.sfx('click'); } catch (err) { }
+    chatLogToggle();
+  });
+  if (e.head) e.head.addEventListener('click', (ev) => {
+    if (ev.target && ev.target.id === 'cl-toggle') return;
+    if (!chatLogBadgeMode() && !CHATLOG_UI.open) { chatLogSetOpen(true); }
+  });
+  if (e.badge) e.badge.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    try { AudioSys.sfx('click'); } catch (err) { }
+    chatLogSetOpen(true);
+  });
+  // 모바일에서 펼친 카드: 헤더(토글 버튼 포함)를 누르면 💬 배지로 접힌다
+  if (e.head) e.head.addEventListener('pointerdown', (ev) => {
+    if (!chatLogBadgeMode() || !CHATLOG_UI.open) return;
+    ev.preventDefault();
+    chatLogSetOpen(false);
+  });
+  window.addEventListener('resize', () => { chatLogSyncLayout(false); });
+  CHATLOG_UI.touch = chatLogBadgeMode();
+  CHATLOG_UI.open = !CHATLOG_UI.touch;      // 데스크톱: 펼침 · 모바일: 💬 배지로 시작
+  chatLogSetOpen(CHATLOG_UI.open);
+  chatLogRender();
 }
 
 /* ===== 55_modals.js ===== */
@@ -5851,6 +6306,7 @@ function renderSettingsModal() {
     '<div class="set-row"><span>배경음악 (BGM)</span><input type="range" id="set-bgm" min="0" max="100" value="' + SET.bgm + '"><b id="set-bgm-v">' + SET.bgm + '</b></div>' +
     '<div class="set-row"><span>효과음 (SFX)</span><input type="range" id="set-sfx" min="0" max="100" value="' + SET.sfx + '"><b id="set-sfx-v">' + SET.sfx + '</b></div></div>' +
     '<div class="set-sec"><div class="set-title">🖥 화면 · 해상도</div>' +
+    '<div class="set-row"><span>전체화면</span><button class="btn small ghost" id="set-fs" type="button">⛶ 전체화면</button></div>' +
     '<div class="set-row"><span>해상도</span><div class="seg" id="set-res">' + [['auto', '자동'], ['100', '100%'], ['75', '75%']].map(([v, l]) => '<button class="seg-btn' + (SET.resScale === v ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div></div>' +
     '<div class="set-row"><span>화면 품질</span><div class="seg" id="set-q">' + [['high', '높음'], ['normal', '보통'], ['low', '절전']].map(([v, l]) => '<button class="seg-btn' + (SET.quality === v ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div></div></div>' +
     '<div class="set-sec"><div class="set-title">⌨ 키 설정 <button class="btn small ghost" id="key-reset">초기화</button></div><div class="key-grid">' + keysHTML + '</div></div>' +
@@ -5870,6 +6326,9 @@ function renderSettingsModal() {
   const sk = $('#set-skip-tut'); if (sk) sk.onclick = () => { skipTutorial(); renderSettingsModal(); };
   const sv = $('#set-save'); if (sv) sv.onclick = () => { writeSave(); };
   const tt = $('#set-title'); if (tt) tt.onclick = () => { writeSave(true); closeModal(); backToTitle(); };
+  // v1.1: 전체화면 토글 버튼 (설정 모달 안에서도 전환 · 상태에 따라 '전체화면' ↔ '창 모드')
+  const sfs = $('#set-fs'); if (sfs) sfs.onclick = () => { toggleFullscreen().then(() => { if (R.modal && R.modal.type === 'settings') renderSettingsModal(); }); };
+  if (typeof updateFullscreenButtons === 'function') updateFullscreenButtons();
 }
 function assignKey(code) {
   const k = R.listeningKey; if (!k) return;
@@ -6227,7 +6686,9 @@ function startMultiSession(welcome, n) {
   if (welcome.tournament) n.tournament = welcome.tournament;
   (n.others || new Map()).forEach(normalizeOther);
   R.netMoveSig = '';
+  netFishReset();
   netMoveSync();
+  netFishSync();
   updateMultiBadge();
   toast('멀티 서버에 접속했어요! (전체 접속 ' + (welcome.online || 1) + '/' + (welcome.maxPlayers || 16) + ')', 'good');
 }
@@ -6252,6 +6713,32 @@ function netMoveSync() {
 function netSetLook() {
   if (isNetJoined() && isMultiMode()) net.setLook(netFn().lookFromState(S));
 }
+
+/* ---------------- v1.1: 낚시 모션 동기화 (내 상태 → 서버) ----------------
+   R.fish.state('idle'|'cast'|'wait'|'bite'|'mg') → 서버 규약('idle'|'cast'|'wait'|'bite'|'mini')
+   + 찌 좌표(bx,by) + 장착 낚싯대(rod). 상태가 바뀜/찌가 이동할 때만 전송한다. */
+let _netFishSig = '';
+function netFishDesc() {
+  const F = R.fish;
+  const rod = (S && S.equip && S.equip.rod) || null;
+  if (!F || F.state === 'idle') return { fishing: 'idle', bx: 0, by: 0, rod: rod };
+  const st = F.state === 'mg' ? 'mini' : F.state;
+  // cast 중에는 찌가 날아가는 중이라 목표(water) 좌표를 보낸다 — 친구 화면에는 목표 위에 찌가 보인다
+  const bx = st === 'cast' ? F.target.x : F.bob.x;
+  const by = st === 'cast' ? F.target.y : F.bob.y;
+  return { fishing: st, bx: Math.round(bx * 10) / 10, by: Math.round(by * 10) / 10, rod: rod };
+}
+function netFishSync() {
+  if (!isMultiMode() || !isNetJoined() || !R.started) return;
+  const d = netFishDesc();
+  const sig = d.fishing + ',' + d.bx + ',' + d.by + ',' + (d.rod || '');
+  if (sig === _netFishSig) return;
+  _netFishSig = sig;
+  const p = R.player;
+  if (net.setFish) net.setFish(d, p.x, p.y, p.dir, p.moving);
+  else net.move(p.x, p.y, p.dir, p.moving, d);
+}
+function netFishReset() { _netFishSig = ''; if (net && net.fishState) net.fishState = null; }
 function netSubmitTournamentCatch(fish, isLegend) {
   if (!isNetJoined() || !isMultiMode()) return;
   if (isLegend) return;   // 전설은 서버가 legend_announce 를 받으면 자동으로 대회 기록에도 반영
@@ -6286,6 +6773,11 @@ function normalizeOther(p) {
   if (typeof p.bubble === 'string') p.bubble = { text: p.bubble, until: Date.now() + 6000 };
   else if (p.bubble == null) p.bubble = null;
   if (!p._v || typeof p._v !== 'object') p._v = { x: p.x | 0, y: p.y | 0, phase: 0 };
+  // v1.1: 친구의 낚시 모션 상태 기본값 (구서버/구클라이언트면 항상 idle)
+  if (typeof p.fishing !== 'string') p.fishing = 'idle';
+  if (typeof p.bx !== 'number') p.bx = 0;
+  if (typeof p.by !== 'number') p.by = 0;
+  if (typeof p.rod !== 'string') p.rod = null;
   return p;
 }
 
@@ -6314,13 +6806,26 @@ function bindNetEvents(n) {
   n.on('player_joined', (p) => {
     if (net !== n) return;
     normalizeOther(p);
-    if (R.started) toast((p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요', 'info');
+    if (R.started) {
+      toast((p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요', 'info');
+      chatLogPush('sys', '', (p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요');
+    }
     if (R.modal && R.modal.type === 'online') renderOnlineModal();
   });
   n.on('player_left', (m) => {
     if (net !== n) return;
-    if (R.started && m && m.nick) toast(m.nick + ' 님이 ' + (m.reason === 'travel' ? '다른 섬으로 떠났어요' : m.reason === 'replaced' ? '다른 곳에서 접속했어요' : '접속을 종료했어요'), 'info');
+    if (R.started && m && m.nick) {
+      const why = m.reason === 'travel' ? '다른 섬으로 떠났어요' : m.reason === 'replaced' ? '다른 곳에서 접속했어요' : '접속을 종료했어요';
+      toast(m.nick + ' 님이 ' + why, 'info');
+      chatLogPush('sys', '', m.nick + ' 님이 ' + why);
+    }
     if (R.modal && R.modal.type === 'online') renderOnlineModal();
+  });
+  // v1.1: 친구 말풍선 채팅 → 채팅 기록(arr)에 순서대로 추가
+  n.on('chat', (m) => {
+    if (net !== n || !m) return;
+    if (net.you && m.id === net.you.id) return;
+    chatLogPush('friend', m.nick || '친구', m.text);
   });
   n.on('island_set', (m) => {
     if (net !== n) return;
@@ -6410,6 +6915,7 @@ function showLegendBanner(m) {
   const fname = m.fishName || (FISH[m.fish] ? FISH[m.fish].n : '전설 어종');
   const cm = Math.round(m.cm || 0);
   const kg = (m.kg || 0) >= 10 ? (m.kg || 0).toFixed(1) : (m.kg || 0).toFixed(2);
+  chatLogPush('sys', '', '🏆 ' + (m.nick || '낚시꾼') + ' 님이 ' + fname + ' (' + cm + 'cm) 포획!');
   el.innerHTML = '<div class="lb-ic">🏆</div><div class="lb-tx">' +
     '<div class="lb-main"><b class="lb-nick">' + escHTML(m.nick || '낚시꾼') + '</b>님이 <b class="lb-fish">' + escHTML(fname) + '</b> (' + cm + 'cm · ' + kg + 'kg)을 낚았습니다!</div>' +
     '<div class="lb-sub">' + escHTML(m.islandName || '') + ' · 4개 섬 전체 알림</div></div>';
@@ -6687,6 +7193,7 @@ function onTradeDone(m) {
   if (R.modal && R.modal.type === 'trade') { R.modal = null; $('#modal-root').innerHTML = ''; }
   if (wasOpen || R.started) {
     try { AudioSys.sfx('coin'); } catch (e) { }
+    chatLogPush('sys', '', '거래 완료 — ' + ((m.partner && m.partner.nick) || '상대') + ' 님과 물건을 교환했어요');
     openModal('trade_result', { partner: (m.partner && m.partner.nick) || '상대', sent: m.sent, received: m.received, gold: m.gold });
   }
 }
@@ -6704,6 +7211,7 @@ function onTradeCancel(m) {
       : m.reason === 'error' ? '거래 처리 중 문제가 생겨 취소됐어요'
       : '거래가 취소됐어요';
     toast(why + ' — 물건과 코인이 모두 제자리로 돌아왔어요', 'info');
+    chatLogPush('sys', '', why);
   }
 }
 function onTradeDeny(m) {
@@ -7041,8 +7549,96 @@ function drawOtherPlayer(g, p, t, dt, labels) {
     const spr = set.player[dirIdx] && set.player[dirIdx][frame];
     if (spr) g.drawImage(spr, Math.round(feetX - PF.ax * s), Math.round(feetY - PF.ay * s), Math.round(PF.fw * s), Math.round(PF.fh * s));
   }
+  // v1.1: 친구가 낚시 중이면 낚싯대 · 낚싯줄 · 찌 · 물결 · 입질 '!' 를 그린다 (idle 이면 즉시 모두 사라짐)
+  if (p.fishing && p.fishing !== 'idle') drawOtherFishing(g, p, feetX, feetY, s, t);
   const bub = (p.bubble && typeof p.bubble === 'object' && p.bubble.until > Date.now() && p.bubble.text) ? p.bubble.text : null;
   if (labels) labels.push({ x: o.x, headY: headY, nick: p.nick || '낚시꾼', bubble: bub });
+}
+
+/* ============================================================
+   v1.1: 친구 낚시 모션 렌더 — 장착 낚싯대 · 낚싯줄 · 찌 · 물결 링 · 입질 '!' · 릴 떨림
+   (서버 move 메세지의 fishing/bx/by/rod 로 전달된 상태만 사용 — idle 이면 호출 안 됨)
+   ============================================================ */
+function drawFriendFishRings(g, x, y, t, speed, maxR, count, alpha, col) {
+  g.save();
+  g.strokeStyle = col || 'rgba(228,248,255,0.9)';
+  g.lineWidth = 1.25;
+  for (let i = 0; i < count; i++) {
+    const u = ((t * speed + i / count) % 1 + 1) % 1;
+    const r = 3 + u * maxR;
+    g.globalAlpha = alpha * (1 - u);
+    g.beginPath(); g.ellipse(x, y + 1.5, r, r * 0.42, 0, 0, TAU); g.stroke();
+  }
+  g.restore();
+}
+function drawOtherFishing(g, p, feetX, feetY, s, t) {
+  const st = p.fishing;
+  if (!st || st === 'idle') return;
+  const rodIdx = ROD_SPR[p.rod] || 0;
+  const hp = chHandPos(p.dir);
+  const base = { down: 0.12, up: 0.12, right: -0.42, left: 0.42 }[p.dir] || 0.12;
+  let ang = base;
+  if (st === 'cast') ang = base - 0.34 + Math.sin(t * 10) * 0.07;                 // 캐스팅 직후 살짝 젖혀진 각
+  else if (st === 'wait') ang = base + Math.sin(t * 2.1 + (p.x || 0) * 0.04) * 0.06; // 잔잔한 기울기
+  else if (st === 'bite') ang = base + Math.sin(t * 24) * 0.1;                      // 빠른 흔들림
+  else if (st === 'mini') ang = base + Math.sin(t * 28) * 0.19 + Math.sin(t * 12.5) * 0.07; // 릴 감는 떨림
+  const hx = feetX + (hp.x - PF.ax) * s, hy = feetY + (hp.y - PF.ay) * s;
+  const tip = drawHeldRod(g, rodIdx, hx, hy, 23, ang, p.dir);
+
+  const bx = Math.round(p.bx || 0), by = Math.round(p.by || 0);
+  const mini = st === 'mini', bite = st === 'bite';
+  let bobberX = bx, bobberY = by, jump = 0;
+  if (st === 'wait') bobberY += Math.sin(t * 3 + bx * 0.1) * 1.5;
+  else if (bite) { jump = Math.abs(Math.sin(t * 18)) * 4; bobberX += Math.sin(t * 40) * 1.2; bobberY += jump * 0.4; }
+  else if (mini) { bobberX += Math.sin(t * 22) * 2.6; bobberY += Math.abs(Math.sin(t * 15)) * 1.6; }
+
+  // 1) 낚싯줄 — 로드 끝(tip) → 찌 꼭대기 (살짝 처지는 곡선)
+  const lineEndY = bobberY - 14;
+  g.strokeStyle = bite ? 'rgba(255,246,214,0.95)' : 'rgba(240,246,250,0.8)';
+  g.lineWidth = bite ? 1.15 : 0.9;
+  g.beginPath(); g.moveTo(tip.x, tip.y);
+  g.quadraticCurveTo((tip.x + bobberX) / 2, (tip.y + lineEndY) / 2 + (mini ? 2 : 5.5), bobberX, lineEndY);
+  g.stroke();
+
+  // 2) 물결 링 — 대기(잔물결) / 입질(격렬) / 릴(첨벙임)
+  if (st === 'wait') drawFriendFishRings(g, bx, by, t, 0.55, 17, 2, 0.95, 'rgba(236,252,255,1)');
+  else if (bite) drawFriendFishRings(g, bx, by, t, 1.9, 26, 3, 0.95, 'rgba(255,250,225,1)');
+  else if (mini) drawFriendFishRings(g, bx, by, t, 2.3, 22, 3, 0.9, 'rgba(214,247,255,1)');
+  else if (st === 'cast') drawFriendFishRings(g, bx, by, t, 0.9, 14, 1, 0.8, 'rgba(232,251,255,0.95)');
+
+  // 3) 찌 (물표면 하이라이트 → 물그림자 → 몸통 → 빨간 띠 → 꼭지) + 잔물결 반짝임
+  g.fillStyle = 'rgba(240,252,255,0.5)'; g.beginPath(); g.ellipse(bobberX, by + 2, 10, 3.4, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(24,50,64,0.32)'; g.beginPath(); g.ellipse(bobberX, by + 2.5, 8, 3.2, 0, 0, TAU); g.fill();
+  g.fillStyle = '#3a2418'; g.fillRect(bobberX - 4, bobberY - 9, 8, 10);
+  g.fillStyle = '#f4f0ea'; g.fillRect(bobberX - 4, bobberY - 9, 8, 5);
+  g.fillStyle = '#e0443a'; g.fillRect(bobberX - 4, bobberY - 4, 8, 5);
+  g.fillStyle = '#3a2418'; g.fillRect(bobberX - 1, bobberY - 15, 2, 6);
+  const gl = (Math.sin(t * 2.6 + (p.id || 0) * 1.7) + 1) / 2;
+  if (gl > 0.55) { g.fillStyle = 'rgba(255,255,255,' + ((gl - 0.55) * 1.4).toFixed(2) + ')'; g.fillRect(bobberX - 2, bobberY - 8, 2, 2); }
+
+  // 4) 미니게임(릴): 찌 주변 물방울이 튀는 첨벙임
+  if (mini) {
+    for (let i = 0; i < 6; i++) {
+      const ph = t * 7 + i * 1.3;
+      const a = Math.abs(Math.sin(ph));
+      if (a < 0.3) continue;
+      g.fillStyle = 'rgba(235,252,255,' + (0.55 + a * 0.45).toFixed(2) + ')';
+      const dx = Math.sin(ph * 1.7 + i) * 11, dy = -a * 8;
+      g.fillRect(Math.round(bx + dx), Math.round(by - 3 + dy), 2, 2);
+      if (i % 2 === 0) g.fillRect(Math.round(bx + dx) + 1, Math.round(by - 3 + dy) - 2, 1, 1);
+    }
+  }
+
+  // 5) 입질 '!' — 찌 위에서 통통 튀는 또렷한 느낌표 배지
+  if (bite) {
+    const bounce = Math.abs(Math.sin(t * 11)) * 5;
+    const ex = bx, ey = Math.min(by - 32, bobberY - 28) - bounce;
+    g.beginPath(); g.arc(ex, ey, 9, 0, TAU);
+    g.fillStyle = 'rgba(34,24,12,0.92)'; g.fill();
+    g.lineWidth = 1.8; g.strokeStyle = '#ffe27a'; g.stroke();
+    g.font = 'bold 14px NeoDunggeunmo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffe27a'; g.fillText('!', ex, ey + 0.5);
+  }
 }
 
 /* ============================================================
@@ -7336,6 +7932,8 @@ function renderWorld(dt) {
   drawRipples(g, R);
   // 찌
   drawBobber(g, R, t);
+  // v1.1: 해변에 밀려온 쓰레기 (모래사장 위 · 캐릭터 아래 레이어)
+  drawBeachTrash(g, R, t);
 
   // Y 정렬 개체 (플레이어 · NPC · 가로등 전경 — 발밑 y 기준 Stardew식 깊이 정렬)
   const ents = [];
@@ -7384,7 +7982,7 @@ function renderWorld(dt) {
   // 상호작용 프롬프트
   if (R.promptTarget && R.promptKey) {
     const o = R.promptTarget;
-    const oy = o.id && R.npcs.includes(o) ? o.y - o.h - 8 : (o.chest !== undefined ? o.y - 34 : o.y - 12);
+    const oy = o.id && R.npcs.includes(o) ? o.y - o.h - 8 : (o.chest !== undefined ? o.y - 34 : (o.kind === 'beach' ? o.y - 26 : o.y - 12));
     drawPrompt(g, o.x, oy, R.promptKey, t);
   }
 
@@ -7484,6 +8082,8 @@ function step(dt) {
     if (R.mg) updateMinigame(dt);
     else updateFishing(dt);
   }
+  // v1.1: 멀티 — 내 낚시 모션 상태(cast/wait/bite/mini/idle + 찌 좌표 + 낚싯대)를 친구들에게 동기화
+  if (isMultiMode()) netFishSync();
   if (!R.modal && !R.curtain) updateFlopping(dt);
   updateParticles(R.particles, dt);
   for (let i = R.ripples.length - 1; i >= 0; i--) {
@@ -7525,6 +8125,8 @@ function bindKeyboard() {
     const tag = (e.target && e.target.tagName) || '';
     if (R.listeningKey) { e.preventDefault(); assignKey(e.code); return; }
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    // v1.1: F11 전체화면 토글 (Electron 래퍼에서는 메인 프로세스가 직접 처리)
+    if (e.code === 'F11') { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
     if (R.screen === 'create') { if (e.code === 'Escape') { showScreen('title'); refreshTitle(); } else if (e.code === 'Enter') { confirmCreate(); } return; }
     if (R.screen !== 'game') { if (e.code === 'Escape' && R.modal) modalEscape(); return; }
     if (R.curtain) { if (e.code === 'Escape' && R.curtain.phase === 'hold') exitWardrobe(); return; }
@@ -7612,6 +8214,9 @@ function bindCanvasPointer() {
     if (R.fish.state === 'bite') { startMinigame(); return; }
     if (R.fish.state === 'idle') {
       const w = toWorld(ev);
+      // v1.1: 해변 쓰레기를 직접 클릭해 주울 수 있다 (가까이 있을 때)
+      const btr = beachTrashAtWorld(w.x, w.y);
+      if (btr) { pickBeachTrash(btr); return; }
       tryCastTo(w.x, w.y);
     }
   });
@@ -7626,8 +8231,10 @@ function bindCanvasPointer() {
 function showTouchUI() {
   R.touch.enabled = true;
   const el = $('#touch-ui'); if (el) el.classList.remove('hidden');
+  // v1.1: 모바일 레이아웃이 되면 채팅 기록은 💬 배지(접힘)로 시작해 조이스틱을 가리지 않는다
+  if (typeof chatLogSyncLayout === 'function') chatLogSyncLayout(true);
 }
-function hideTouchUI() { R.touch.enabled = false; const el = $('#touch-ui'); if (el) el.classList.add('hidden'); }
+function hideTouchUI() { R.touch.enabled = false; const el = $('#touch-ui'); if (el) el.classList.add('hidden'); if (typeof chatLogSyncLayout === 'function') chatLogSyncLayout(true); }
 function bindTouchControls() {
   const joy = $('#joy'), knob = $('#joy-knob');
   let joyId = null;
@@ -7651,6 +8258,80 @@ function bindTouchControls() {
 }
 
 /* ============================================================
+   v1.1: 전체화면 토글 — Electron 래퍼(window.fishingDesktop.toggleFullscreen) 우선,
+   아니면 표준 Fullscreen API, 둘 다 막혔으면 정중한 토스트로 안내 (F11 · HUD ⛶ · 설정 모달 공통)
+   ============================================================ */
+function fullscreenMode() {
+  try {
+    if (typeof window !== 'undefined' && window.fishingDesktop && typeof window.fishingDesktop.toggleFullscreen === 'function') return 'desktop';
+    const de = document.documentElement;
+    if (de && (de.requestFullscreen || de.webkitRequestFullscreen) && (document.exitFullscreen || document.webkitExitFullscreen)) return 'web';
+  } catch (e) { }
+  return 'none';
+}
+function isFullscreenNow() {
+  try {
+    if (fullscreenMode() === 'desktop') return !!R.fsDesktop;
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  } catch (e) { return false; }
+}
+function updateFullscreenButtons() {
+  const on = isFullscreenNow();
+  const b = document.getElementById('hud-btn-fs');
+  if (b) {
+    b.textContent = on ? '⤡' : '⛶';
+    b.title = on ? '창 모드로 전환 (F11)' : '전체화면 (F11)';
+    b.setAttribute('aria-label', on ? '창 모드' : '전체화면');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.classList.toggle('fs-on', on);
+  }
+  const sb = document.getElementById('set-fs');
+  if (sb) {
+    sb.textContent = on ? '⤡ 창 모드' : '⛶ 전체화면';
+    sb.classList.toggle('on', on);
+  }
+  return on;
+}
+async function toggleFullscreen() {
+  try { AudioSys.sfx('click'); } catch (e) { }
+  const mode = fullscreenMode();
+  if (mode === 'desktop') {
+    try {
+      const res = await window.fishingDesktop.toggleFullscreen();
+      R.fsDesktop = typeof res === 'boolean' ? res : !R.fsDesktop;
+      updateFullscreenButtons();
+      toast(R.fsDesktop ? '전체화면으로 전환했어요 (창 모드: ⤡ · F11)' : '창 모드로 전환했어요 (전체화면: ⛶ · F11)', 'info');
+      return R.fsDesktop;
+    } catch (e) {
+      toast('전체화면 전환에 실패했어요', 'bad');
+      return false;
+    }
+  }
+  if (mode === 'web') {
+    try {
+      const fe = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fe) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        const de = document.documentElement;
+        if (de.requestFullscreen) await de.requestFullscreen();
+        else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
+      }
+    } catch (e) {
+      // 샌드박스(미니앱 등)에서 막힌 경우 — 서버는 그대로 둔 채 안내만 한다
+      toast('이 환경에서는 전체화면이 막혀 있어요 — PC 앱(.exe)이나 브라우저에서 사용할 수 있어요', 'info');
+    }
+    setTimeout(updateFullscreenButtons, 60);
+    const on = isFullscreenNow();
+    updateFullscreenButtons();
+    return on;
+  }
+  toast('이 환경에서는 전체화면을 지원하지 않아요 — PC 앱(.exe)이나 브라우저에서 사용할 수 있어요', 'info');
+  return false;
+}
+
+/* ============================================================
    초기화 · 부팅
    ============================================================ */
 function bindStaticUI() {
@@ -7665,6 +8346,11 @@ function bindStaticUI() {
   $('#hud-btn-bag').onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) openModal('bag'); };
   $('#hud-btn-set').onclick = () => { if (R.started && !R.modal && !R.curtain) openModal('settings'); };
   $('#hud-btn-save').onclick = () => { if (R.started) writeSave(); };
+  // v1.1: 전체화면 토글 버튼 (HUD ⛶) + 상태 동기화(ESC 등으로 브라우저가 빠져나올 때 포함)
+  const fsb = $('#hud-btn-fs'); if (fsb) fsb.onclick = () => { toggleFullscreen(); };
+  document.addEventListener('fullscreenchange', () => updateFullscreenButtons());
+  document.addEventListener('webkitfullscreenchange', () => updateFullscreenButtons());
+  updateFullscreenButtons();
   $('#hud-online').onclick = () => { if (R.started && !R.modal && !R.curtain) { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); } };
   $('#hotbar').addEventListener('pointerdown', (e) => e.stopPropagation());
   document.addEventListener('pointerup', () => { $$('.mg-btn.down').forEach((b) => b.classList.remove('down')); }, { passive: true });
@@ -7684,6 +8370,7 @@ async function boot() {
   // 터치 기기 감지
   if (FORCE_TOUCH || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) R.touch.enabled = true;
   bindStaticUI(); bindKeyboard(); bindCanvasPointer(); bindTouchControls();
+  initChatLog();
   resizeCanvas();
   showScreen('title'); refreshTitle();
   requestAnimationFrame(frame);
@@ -7731,6 +8418,17 @@ window.__g = {
     const fl = { id: R.flopSeq++, x: R.player.x + 8, y: R.player.y + 10, tMax: 10, t: 10, seed: 1, chest: false, speciesId: sp, cm: c, kg: kk, price: pr, grade: f.g };
     R.flopping.push(fl); pickFlopped(fl); return fl;
   },
+  /* v1.1 QA 훅 — 해변 쓰레기 · 채팅 기록 */
+  beachList: () => beachList().map((t) => ({ id: t.id, x: t.x, y: t.y, type: t.type, name: BEACH_TRASH_NAME[t.type] })),
+  beachState: () => ({ island: S.island | 0, count: beachList().length, max: BEACH_MAX, next: BEACH_NEXT[S.island | 0], elapsed: BEACH_EL[S.island | 0], inited: BEACH_INITED.slice(), all: BEACH_TRASH.map((a) => a.length) }),
+  beachForceTimer() { const i = clamp(S.island | 0, 0, 3); BEACH_EL[i] = BEACH_NEXT[i] + 0.01; },
+  beachPickNearest: () => pickBeachTrash(nearestBeachTrash(80)),
+  chatLog: () => chatLog.slice(),
+  chatLogUi: () => ({ open: CHATLOG_UI.open, unread: CHATLOG_UI.unread, touch: CHATLOG_UI.touch, count: chatLog.length }),
+  chatLogSetOpen, chatLogToggle, chatLogRender, chatLogClear,
+  netFishSync, netFishDesc,
+  /* v1.1 QA/디버그 훅 — 전체화면 */
+  toggleFullscreen, isFullscreenNow, updateFullscreenButtons, fullscreenMode,
   setDexFilter(v) { DEX_FILTER = v; },
   openCreateSafe: openCreate, confirmCreate,
   renderBag: () => { if (R.modal && R.modal.type === 'bag') renderBagModal(); },

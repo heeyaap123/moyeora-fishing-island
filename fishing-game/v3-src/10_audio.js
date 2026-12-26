@@ -222,6 +222,7 @@ const AudioSys = {
       case 'legendCaught': [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => this.osc(b, midi(n), t + i * 0.085, 0.5, 'sawtooth', 0.085, { attack: 0.006, filter: 'lowpass', filterFreq: 2800 })); this.noise(b, t + 0.1, 0.8, 0.09, 6000, 3000, 'highpass'); break;
       case 'fail': [64, 60, 57, 52].forEach((n, i) => this.osc(b, midi(n), t + i * 0.09, 0.26, 'sawtooth', 0.075, { attack: 0.006, filter: 'lowpass', filterFreq: 1200 })); break;
       case 'pickup': this.osc(b, 784, t, 0.1, 'triangle', 0.16); this.osc(b, 1046, t + 0.08, 0.18, 'triangle', 0.16); break;
+      case 'trashPick': this.osc(b, 523, t, 0.08, 'triangle', 0.085); this.osc(b, 698, t + 0.07, 0.14, 'sine', 0.075); this.noise(b, t, 0.07, 0.035, 2600, 1200, 'bandpass', 1.4); break;
       case 'coin': this.osc(b, 1320, t, 0.1, 'triangle', 0.13); this.osc(b, 1760, t + 0.06, 0.2, 'triangle', 0.12); break;
       case 'buy': this.osc(b, 660, t, 0.09, 'triangle', 0.12); this.osc(b, 990, t + 0.07, 0.09, 'triangle', 0.12); this.osc(b, 1320, t + 0.14, 0.2, 'triangle', 0.12); break;
       case 'deny': this.osc(b, 180, t, 0.16, 'square', 0.1, { to: 120, filter: 'lowpass', filterFreq: 800 }); break;

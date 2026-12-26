@@ -219,6 +219,8 @@
       this._moveTimer = null;
       this._lastMoveSentAt = 0;
       this._isReconnect = false;
+      // v1.1: 내 낚시 모션 상태 { fishing, bx, by, rod } (null 이면 전송 안 함 = 구버전과 동일한 move 페이로드)
+      this.fishState = null;
     }
 
     /* ---------------- 이벤트 ---------------- */
@@ -392,7 +394,11 @@
 
         case 'move': {
           const p = this.others.get(msg.id);
-          if (p) { p.x = msg.x; p.y = msg.y; p.dir = msg.dir; p.moving = msg.moving; }
+          if (p) {
+            p.x = msg.x; p.y = msg.y; p.dir = msg.dir; p.moving = msg.moving;
+            // v1.1: 낚시 모션 상태(선택 필드) — 있으면 친구 캐릭터 낚시 렌더에 반영
+            if (msg.fishing !== undefined) { p.fishing = msg.fishing; p.bx = msg.bx; p.by = msg.by; p.rod = msg.rod || null; }
+          }
           this._emit('move', msg);
           return;
         }
@@ -467,10 +473,41 @@
       return this._rawSend(Object.assign({}, payload || {}, { t }));
     }
 
-    /** 이동 (80ms 스로틀 · 마지막 위치는 예약 전송되어 끊김 없음) */
-    move(x, y, dir, moving) {
-      this._pendingMove = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+    /** 이동 (80ms 스로틀 · 마지막 위치는 예약 전송되어 끊김 없음)
+     *  v1.1: fishState 가 있으면 move 페이로드에 fishing/bx/by/rod 를 함께 싣는다 (없으면 예전과 동일) */
+    move(x, y, dir, moving, fish) {
+      if (fish !== undefined) this.fishState = fish || null;
+      const pm = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+      if (this.fishState) {
+        pm.fishing = this.fishState.fishing || 'idle';
+        pm.bx = this.fishState.bx || 0; pm.by = this.fishState.by || 0; pm.rod = this.fishState.rod || null;
+      }
+      this._pendingMove = pm;
       this._flushMove();
+    }
+
+    /** v1.1: 낚시 상태 전이(cast/wait/bite/mini/idle)를 가능한 즉시 전송 — 서버 최소 간격(15ms)만 지킨다 */
+    setFish(fish, x, y, dir, moving) {
+      this.fishState = fish || null;
+      if (!this.joined || !this.ws || this.ws.readyState !== 1) return false;
+      const pm = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, dir: DIRS.includes(dir) ? dir : 'down', moving: !!moving };
+      if (this.fishState) {
+        pm.fishing = this.fishState.fishing || 'idle';
+        pm.bx = this.fishState.bx || 0; pm.by = this.fishState.by || 0; pm.rod = this.fishState.rod || null;
+      }
+      this._pendingMove = pm;
+      const now = Date.now();
+      if (now - this._lastMoveSentAt >= 16) {
+        if (this._moveTimer) { clearTimeout(this._moveTimer); this._moveTimer = null; }
+        this._lastMoveSentAt = now;
+        this._pendingMove = null;
+        return this.send('move', pm);
+      }
+      if (!this._moveTimer) {
+        this._moveTimer = setTimeout(() => { this._moveTimer = null; this._flushMove(); }, 20);
+        if (this._moveTimer.unref) this._moveTimer.unref();
+      }
+      return true;
     }
     _flushMove() {
       if (!this._pendingMove) return;

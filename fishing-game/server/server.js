@@ -47,8 +47,28 @@ const TOURNAMENT_PRIZES = [300, 150, 50];   // 1·2·3위 보상 코인
 const HEARTBEAT_MS = 30_000;
 const AUTO_SAVE_MS_DEFAULT = 30 * 60_000;   // 자동 저장 30분
 const MAX_MSG_BYTES = 64 * 1024;
+// v1.1: 멀티 낚시 모션 동기화 — move 메세지에 선택 필드(fishing/bx/by/rod)로 함께 실어 보낸다
+// (필드가 없는 기존 v1 클라이언트는 그대로 동작 — 하위 호환)
+const FISHING_STATES = ['idle', 'cast', 'wait', 'bite', 'mini'];
+const FISHING_DEFAULT = { fishing: 'idle', bx: 0, by: 0, rod: null };
+const FISH_ROD_RE = /^[a-z][a-z0-9_]{0,15}$/;
 
 function num(v, fb) { const n = Number(v); return Number.isFinite(n) ? n : fb; }
+
+/** move.fishing / bx / by / rod 정제 (없으면 null → 기존 규약 그대로) */
+function sanitizeFishing(msg) {
+  if (msg.fishing === undefined) return null;
+  const fishing = FISHING_STATES.includes(msg.fishing) ? msg.fishing : 'idle';
+  if (fishing === 'idle') return { fishing: 'idle', bx: 0, by: 0, rod: null };
+  const bx = Number(msg.bx), by = Number(msg.by);
+  const rod = (typeof msg.rod === 'string' && FISH_ROD_RE.test(msg.rod)) ? msg.rod : null;
+  return {
+    fishing,
+    bx: Number.isFinite(bx) ? S.round2(S.clamp(bx, -500, 6000)) : 0,
+    by: Number.isFinite(by) ? S.round2(S.clamp(by, -500, 6000)) : 0,
+    rod,
+  };
+}
 
 function createGameServer(options = {}) {
   const log = options.log || ((...a) => { if (!options.silent) console.log(new Date().toISOString(), ...a); });
@@ -71,7 +91,9 @@ function createGameServer(options = {}) {
   /* ============================================================
      상태
      ============================================================ */
-  const store = new PlayerStore({ dir: cfg.dataDir, fileName: cfg.dataFile, debounceMs: cfg.dirtyDebounceMs, log }).load();
+  const store = new PlayerStore({ dir: cfg.dataDir, fileName: cfg.dataFile, debounceMs: cfg.dirtyDebounceMs, log });
+  // v1.1: 기본(로컬 파일) 모드는 예전처럼 즉시 로드 · Supabase 설정 시에는 start() 에서 연결을 받기 전에 원격을 먼저 읽는다
+  if (!store.supabaseEnabled) store.load();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MSG_BYTES });
   const connections = new Set();       // 소켓에 붙은 모든 연결 (입장 전 포함)
   const sessions = new Map();          // pid → conn (입장한 플레이어)
@@ -124,10 +146,12 @@ function createGameServer(options = {}) {
   }
   function liveBubble(c) { return (c.bubble && c.bubble.until > Date.now()) ? c.bubble.text : null; }
   function pub(c) {
+    const f = c.fish || FISHING_DEFAULT;
     return {
       id: c.id, nick: c.nick, island: c.island,
       x: S.round2(c.x), y: S.round2(c.y), dir: c.dir, moving: !!c.moving,
       look: c.rec.save.look, show: c.show || null, bubble: liveBubble(c),
+      fishing: f.fishing || 'idle', bx: S.round2(f.bx || 0), by: S.round2(f.by || 0), rod: f.rod || null,
     };
   }
   function roomPlayers(island, exceptId) {
@@ -203,6 +227,7 @@ function createGameServer(options = {}) {
     conn.y = S.clamp(S.toNum(msg.y, 0), -500, 6000);
     conn.dir = S.DIRS.includes(msg.dir) ? msg.dir : 'down';
     conn.moving = false; conn.show = null; conn.bubble = null;
+    conn.fish = Object.assign({}, FISHING_DEFAULT);
     conn.joinedAt = now; conn.lastMoveAt = 0; conn.lastLegendAt = 0;
     conn.chatTokens = CHAT_BUCKET_CAP; conn.chatRefillAt = now;
     conn.tradeId = null;
@@ -271,7 +296,14 @@ function createGameServer(options = {}) {
     conn.x = x; conn.y = y;
     if (S.DIRS.includes(msg.dir)) conn.dir = msg.dir;
     conn.moving = !!msg.moving;
-    roomBroadcast(conn.island, { t: 'move', id: conn.id, x: S.round2(x), y: S.round2(y), dir: conn.dir, moving: conn.moving }, conn.id);
+    const out = { t: 'move', id: conn.id, x: S.round2(x), y: S.round2(y), dir: conn.dir, moving: conn.moving };
+    // v1.1: 낚시 모션 상태(선택) — 있으면 저장하고 같은 move 로 함께 방송 (다른 클라이언트는 무시 가능)
+    const f = sanitizeFishing(msg);
+    if (f) {
+      conn.fish = f;
+      out.fishing = f.fishing; out.bx = f.bx; out.by = f.by; out.rod = f.rod;
+    }
+    roomBroadcast(conn.island, out, conn.id);
   }
 
   function handleLook(conn, msg) {
@@ -389,6 +421,7 @@ function createGameServer(options = {}) {
     conn.y = S.clamp(S.toNum(msg.y, 0), -500, 6000);
     conn.dir = S.DIRS.includes(msg.dir) ? msg.dir : 'down';
     conn.moving = false;
+    conn.fish = Object.assign({}, FISHING_DEFAULT);   // v1.1: 섬을 옮기면 낚시 모션 상태 초기화
     save.island = target;
     markSaveDirty(conn);
     if (from !== target) roomBroadcast(target, { t: 'player_joined', player: pub(conn) }, conn.id);
@@ -904,7 +937,12 @@ function createGameServer(options = {}) {
   /* ============================================================
      시작 / 종료
      ============================================================ */
-  function start() {
+  async function start() {
+    // v1.1: Supabase 설정 시 — 포트를 열기 전에 원격 저장소를 먼저 불러온다 (실패하면 로컬 캐시로 폴백)
+    if (store.supabaseEnabled && !store.loaded) {
+      const r = await store.loadRemote();
+      if (!r || !r.ok) store.load();
+    }
     return new Promise((resolve, reject) => {
       const onErr = (err) => reject(err);
       httpServer.once('error', onErr);
@@ -916,7 +954,7 @@ function createGameServer(options = {}) {
         timers.autosave = setInterval(autoSaveTick, cfg.autoSaveMs);
         for (const t of Object.values(timers)) if (t.unref) t.unref();
         const port = addr.port;
-        log(`[server] ${SERVER_NAME} v1 listening on http://${cfg.host}:${port}  ·  ws://<host>:${port}/ws  ·  /health  ·  max ${cfg.maxPlayers} players · ${D.FISH_TABLE.length} fish · data ${path.basename(store.file)}`);
+        log(`[server] ${SERVER_NAME} v1 listening on http://${cfg.host}:${port}  ·  ws://<host>:${port}/ws  ·  /health  ·  max ${cfg.maxPlayers} players · ${D.FISH_TABLE.length} fish · data ${path.basename(store.file)} · storage ${store.supabaseEnabled ? 'supabase' : 'file'}`);
         resolve({ port, host: cfg.host, url: `ws://127.0.0.1:${port}/ws`, healthUrl: `http://127.0.0.1:${port}/health` });
       });
     });

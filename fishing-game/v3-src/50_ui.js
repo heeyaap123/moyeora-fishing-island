@@ -370,23 +370,32 @@ const EMOTES = ['안녕하세요!', '최고!', '입질이다!!', '대박 🐟', 
 function openChat() {
   if (!R.started || R.modal || R.dialogue || R.curtain || R.mg) return;
   R.chat.open = true;
+  // v1.1: Enter 로 채팅 입력을 열 때 채팅 기록도 함께 깔끔하게 펼쳐 보여 준다
+  document.body.classList.add('chat-open');
+  if (typeof chatLogSetOpen === 'function') chatLogSetOpen(true);
   const bar = $('#chatbar'); bar.classList.remove('hidden');
   renderChatBar();
   const inp = $('#chat-input'); if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 30); }
 }
 function closeChat() {
   R.chat.open = false;
+  document.body.classList.remove('chat-open');
+  // 모바일에서는 입력이 닫히면 기록도 💬 배지로 돌아간다 (데스크톱은 펼쳐 둔 채 유지)
+  if (typeof chatLogBadgeMode === 'function' && chatLogBadgeMode() && typeof chatLogSetOpen === 'function') chatLogSetOpen(false);
   const bar = $('#chatbar'); bar.classList.add('hidden');
   const inp = $('#chat-input'); if (inp) inp.blur();
 }
 function renderChatBar() {
   const bar = $('#chatbar');
+  const openedAt = performance.now();
+  // 모바일에서 💬 버튼 탭의 합성 click 이 방금 뜬 버튼(같은 자리의 보내기 등)에 떨어져 바로 닫히는 것을 무시
+  const fresh = () => performance.now() - openedAt < 280;
   bar.innerHTML = '<div class="chat-row"><input id="chat-input" maxlength="48" placeholder="메시지를 입력하고 Enter…" autocomplete="off">' +
     '<button id="chat-send" class="btn small primary">보내기</button><button id="chat-cancel" class="btn small ghost">닫기</button></div>' +
     '<div class="chat-emotes">' + EMOTES.map((e, i) => '<button class="emote" data-emote="' + i + '">' + e + '</button>').join('') + '</div>';
-  $('#chat-send').onclick = () => sendChat();
-  $('#chat-cancel').onclick = () => closeChat();
-  $$('.emote', bar).forEach((b) => { b.onclick = () => { sendBubble(EMOTES[+b.dataset.emote]); closeChat(); }; });
+  $('#chat-send').onclick = () => { if (fresh()) return; sendChat(); };
+  $('#chat-cancel').onclick = () => { if (fresh()) return; closeChat(); };
+  $$('.emote', bar).forEach((b) => { b.onclick = () => { if (fresh()) return; sendBubble(EMOTES[+b.dataset.emote]); closeChat(); }; });
   const inp = $('#chat-input');
   inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); sendChat(); } else if (e.key === 'Escape') { e.preventDefault(); closeChat(); } };
 }
@@ -397,6 +406,8 @@ function sendChat() {
 }
 function sendBubble(text) {
   R.bubble = { text: String(text).slice(0, 48), t: 6, max: 6 };
+  // v1.1: 내가 보낸 말풍선도 채팅 기록에 남긴다
+  if (typeof chatLogPush === 'function') chatLogPush('me', (S && S.nick) || '나', R.bubble.text);
   // v7: 멀티 — 같은 섬 친구들에게 말풍선 채팅 브로드캐스트 (48자 클램프는 어댑터가 한 번 더)
   if (isMultiMode() && isNetJoined()) net.chat(R.bubble.text);
   // 채팅 말풍선을 띄우면 화면 중앙 배너(환영/발견 등)는 바로 내려 말풍선과 겹치지 않게 함

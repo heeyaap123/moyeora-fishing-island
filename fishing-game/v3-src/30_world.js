@@ -504,24 +504,28 @@ function drawChest(g, x, y, t, glow) {
   g.fillStyle = '#ffe89a'; g.fillRect(x0 + 2, y0 + 2, 4, 2);
 }
 
-/* ---------------- 이름표 & 말풍선 (캔버스) ---------------- */
+/* ---------------- 이름표 & 말풍선 (캔버스 · v1.1: 배경 박스 없이 외곽선 글자만) ---------------- */
 function drawNameTag(g, x, y, text, opt) {
   opt = opt || {};
   const fs = opt.fs || 11;
+  g.save();
   g.font = 'bold ' + fs + 'px NeoDunggeunmo, monospace';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const tw = g.measureText(text).width;
-  const padX = 5, h = fs + 5;
-  const bx = Math.round(x - tw / 2 - padX), by = Math.round(y - h);
-  g.fillStyle = 'rgba(24,32,44,0.72)';
-  g.fillRect(bx, by, tw + padX * 2, h);
+  const tx = Math.round(x), ty = Math.round(y - (fs + 5) / 2 + 0.5);
+  // 배경 박스/알약 없이 — 어두운 외곽선(strokeText) + 밝은 글자로 모래·물 위 어디서도 또렷하게
+  g.lineJoin = 'round'; g.miterLimit = 2;
+  g.lineWidth = 3;
+  g.strokeStyle = opt.stroke || '#1b2430';
+  g.strokeText(text, tx, ty);
   g.fillStyle = opt.col || '#fff8e6';
-  g.fillText(text, Math.round(x), Math.round(y - h / 2 + 0.5));
+  g.fillText(text, tx, ty);
+  g.restore();
 }
 
 function drawBubble(g, x, y, text, opt) {
   opt = opt || {};
   const fs = 12;
+  g.save();
   g.font = 'bold ' + fs + 'px NeoDunggeunmo, monospace';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // 줄바꿈
@@ -532,17 +536,19 @@ function drawBubble(g, x, y, text, opt) {
     if (g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
   }
   if (cur) lines.push(cur);
-  let w = 0; for (const l of lines) w = Math.max(w, g.measureText(l).width);
-  const bw = Math.ceil(w + 18), bh = lines.length * (fs + 4) + 12;
-  const bx = Math.round(x - bw / 2), by = Math.round(y - bh);
-  // 꼬리
-  g.fillStyle = '#3a2a22';
-  g.beginPath(); g.moveTo(x - 6, by + bh - 1); g.lineTo(x, by + bh + 8); g.lineTo(x + 6, by + bh - 1); g.closePath(); g.fill();
-  g.fillStyle = '#fffaf0'; g.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
-  g.strokeStyle = '#3a2a22'; g.lineWidth = 2.5; g.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-  g.fillStyle = '#fffaf0'; g.fillRect(bx + 3, by + bh - 3.5, bw - 6, 3);
-  g.fillStyle = opt.col || '#3a2a22';
-  lines.forEach((l, i) => g.fillText(l, x, by + 8 + i * (fs + 4) + fs / 2 - 1));
+  // 배경 박스·꼬리 없이 — 글자만 외곽선과 함께 떠 있게 (y 는 기존 말풍선 아랫변 기준)
+  const lh = fs + 4;
+  const y0 = Math.round(y - lines.length * lh + lh / 2);
+  g.lineJoin = 'round'; g.miterLimit = 2;
+  g.lineWidth = 3.4;
+  g.strokeStyle = opt.stroke || '#1b2430';
+  g.fillStyle = opt.col || '#ffffff';
+  for (let i = 0; i < lines.length; i++) {
+    const ly = y0 + i * lh;
+    g.strokeText(lines[i], x, ly);
+    g.fillText(lines[i], x, ly);
+  }
+  g.restore();
 }
 
 /* ---------------- 상호작용 프롬프트 ---------------- */

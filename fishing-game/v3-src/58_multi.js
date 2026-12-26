@@ -142,7 +142,9 @@ function startMultiSession(welcome, n) {
   if (welcome.tournament) n.tournament = welcome.tournament;
   (n.others || new Map()).forEach(normalizeOther);
   R.netMoveSig = '';
+  netFishReset();
   netMoveSync();
+  netFishSync();
   updateMultiBadge();
   toast('멀티 서버에 접속했어요! (전체 접속 ' + (welcome.online || 1) + '/' + (welcome.maxPlayers || 16) + ')', 'good');
 }
@@ -167,6 +169,32 @@ function netMoveSync() {
 function netSetLook() {
   if (isNetJoined() && isMultiMode()) net.setLook(netFn().lookFromState(S));
 }
+
+/* ---------------- v1.1: 낚시 모션 동기화 (내 상태 → 서버) ----------------
+   R.fish.state('idle'|'cast'|'wait'|'bite'|'mg') → 서버 규약('idle'|'cast'|'wait'|'bite'|'mini')
+   + 찌 좌표(bx,by) + 장착 낚싯대(rod). 상태가 바뀜/찌가 이동할 때만 전송한다. */
+let _netFishSig = '';
+function netFishDesc() {
+  const F = R.fish;
+  const rod = (S && S.equip && S.equip.rod) || null;
+  if (!F || F.state === 'idle') return { fishing: 'idle', bx: 0, by: 0, rod: rod };
+  const st = F.state === 'mg' ? 'mini' : F.state;
+  // cast 중에는 찌가 날아가는 중이라 목표(water) 좌표를 보낸다 — 친구 화면에는 목표 위에 찌가 보인다
+  const bx = st === 'cast' ? F.target.x : F.bob.x;
+  const by = st === 'cast' ? F.target.y : F.bob.y;
+  return { fishing: st, bx: Math.round(bx * 10) / 10, by: Math.round(by * 10) / 10, rod: rod };
+}
+function netFishSync() {
+  if (!isMultiMode() || !isNetJoined() || !R.started) return;
+  const d = netFishDesc();
+  const sig = d.fishing + ',' + d.bx + ',' + d.by + ',' + (d.rod || '');
+  if (sig === _netFishSig) return;
+  _netFishSig = sig;
+  const p = R.player;
+  if (net.setFish) net.setFish(d, p.x, p.y, p.dir, p.moving);
+  else net.move(p.x, p.y, p.dir, p.moving, d);
+}
+function netFishReset() { _netFishSig = ''; if (net && net.fishState) net.fishState = null; }
 function netSubmitTournamentCatch(fish, isLegend) {
   if (!isNetJoined() || !isMultiMode()) return;
   if (isLegend) return;   // 전설은 서버가 legend_announce 를 받으면 자동으로 대회 기록에도 반영
@@ -201,6 +229,11 @@ function normalizeOther(p) {
   if (typeof p.bubble === 'string') p.bubble = { text: p.bubble, until: Date.now() + 6000 };
   else if (p.bubble == null) p.bubble = null;
   if (!p._v || typeof p._v !== 'object') p._v = { x: p.x | 0, y: p.y | 0, phase: 0 };
+  // v1.1: 친구의 낚시 모션 상태 기본값 (구서버/구클라이언트면 항상 idle)
+  if (typeof p.fishing !== 'string') p.fishing = 'idle';
+  if (typeof p.bx !== 'number') p.bx = 0;
+  if (typeof p.by !== 'number') p.by = 0;
+  if (typeof p.rod !== 'string') p.rod = null;
   return p;
 }
 
@@ -229,13 +262,26 @@ function bindNetEvents(n) {
   n.on('player_joined', (p) => {
     if (net !== n) return;
     normalizeOther(p);
-    if (R.started) toast((p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요', 'info');
+    if (R.started) {
+      toast((p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요', 'info');
+      chatLogPush('sys', '', (p && p.nick ? p.nick : '낚시꾼') + ' 님이 ' + ISLANDS[S.island || 0].name + '에 왔어요');
+    }
     if (R.modal && R.modal.type === 'online') renderOnlineModal();
   });
   n.on('player_left', (m) => {
     if (net !== n) return;
-    if (R.started && m && m.nick) toast(m.nick + ' 님이 ' + (m.reason === 'travel' ? '다른 섬으로 떠났어요' : m.reason === 'replaced' ? '다른 곳에서 접속했어요' : '접속을 종료했어요'), 'info');
+    if (R.started && m && m.nick) {
+      const why = m.reason === 'travel' ? '다른 섬으로 떠났어요' : m.reason === 'replaced' ? '다른 곳에서 접속했어요' : '접속을 종료했어요';
+      toast(m.nick + ' 님이 ' + why, 'info');
+      chatLogPush('sys', '', m.nick + ' 님이 ' + why);
+    }
     if (R.modal && R.modal.type === 'online') renderOnlineModal();
+  });
+  // v1.1: 친구 말풍선 채팅 → 채팅 기록(arr)에 순서대로 추가
+  n.on('chat', (m) => {
+    if (net !== n || !m) return;
+    if (net.you && m.id === net.you.id) return;
+    chatLogPush('friend', m.nick || '친구', m.text);
   });
   n.on('island_set', (m) => {
     if (net !== n) return;
@@ -325,6 +371,7 @@ function showLegendBanner(m) {
   const fname = m.fishName || (FISH[m.fish] ? FISH[m.fish].n : '전설 어종');
   const cm = Math.round(m.cm || 0);
   const kg = (m.kg || 0) >= 10 ? (m.kg || 0).toFixed(1) : (m.kg || 0).toFixed(2);
+  chatLogPush('sys', '', '🏆 ' + (m.nick || '낚시꾼') + ' 님이 ' + fname + ' (' + cm + 'cm) 포획!');
   el.innerHTML = '<div class="lb-ic">🏆</div><div class="lb-tx">' +
     '<div class="lb-main"><b class="lb-nick">' + escHTML(m.nick || '낚시꾼') + '</b>님이 <b class="lb-fish">' + escHTML(fname) + '</b> (' + cm + 'cm · ' + kg + 'kg)을 낚았습니다!</div>' +
     '<div class="lb-sub">' + escHTML(m.islandName || '') + ' · 4개 섬 전체 알림</div></div>';
@@ -602,6 +649,7 @@ function onTradeDone(m) {
   if (R.modal && R.modal.type === 'trade') { R.modal = null; $('#modal-root').innerHTML = ''; }
   if (wasOpen || R.started) {
     try { AudioSys.sfx('coin'); } catch (e) { }
+    chatLogPush('sys', '', '거래 완료 — ' + ((m.partner && m.partner.nick) || '상대') + ' 님과 물건을 교환했어요');
     openModal('trade_result', { partner: (m.partner && m.partner.nick) || '상대', sent: m.sent, received: m.received, gold: m.gold });
   }
 }
@@ -619,6 +667,7 @@ function onTradeCancel(m) {
       : m.reason === 'error' ? '거래 처리 중 문제가 생겨 취소됐어요'
       : '거래가 취소됐어요';
     toast(why + ' — 물건과 코인이 모두 제자리로 돌아왔어요', 'info');
+    chatLogPush('sys', '', why);
   }
 }
 function onTradeDeny(m) {
@@ -956,8 +1005,96 @@ function drawOtherPlayer(g, p, t, dt, labels) {
     const spr = set.player[dirIdx] && set.player[dirIdx][frame];
     if (spr) g.drawImage(spr, Math.round(feetX - PF.ax * s), Math.round(feetY - PF.ay * s), Math.round(PF.fw * s), Math.round(PF.fh * s));
   }
+  // v1.1: 친구가 낚시 중이면 낚싯대 · 낚싯줄 · 찌 · 물결 · 입질 '!' 를 그린다 (idle 이면 즉시 모두 사라짐)
+  if (p.fishing && p.fishing !== 'idle') drawOtherFishing(g, p, feetX, feetY, s, t);
   const bub = (p.bubble && typeof p.bubble === 'object' && p.bubble.until > Date.now() && p.bubble.text) ? p.bubble.text : null;
   if (labels) labels.push({ x: o.x, headY: headY, nick: p.nick || '낚시꾼', bubble: bub });
+}
+
+/* ============================================================
+   v1.1: 친구 낚시 모션 렌더 — 장착 낚싯대 · 낚싯줄 · 찌 · 물결 링 · 입질 '!' · 릴 떨림
+   (서버 move 메세지의 fishing/bx/by/rod 로 전달된 상태만 사용 — idle 이면 호출 안 됨)
+   ============================================================ */
+function drawFriendFishRings(g, x, y, t, speed, maxR, count, alpha, col) {
+  g.save();
+  g.strokeStyle = col || 'rgba(228,248,255,0.9)';
+  g.lineWidth = 1.25;
+  for (let i = 0; i < count; i++) {
+    const u = ((t * speed + i / count) % 1 + 1) % 1;
+    const r = 3 + u * maxR;
+    g.globalAlpha = alpha * (1 - u);
+    g.beginPath(); g.ellipse(x, y + 1.5, r, r * 0.42, 0, 0, TAU); g.stroke();
+  }
+  g.restore();
+}
+function drawOtherFishing(g, p, feetX, feetY, s, t) {
+  const st = p.fishing;
+  if (!st || st === 'idle') return;
+  const rodIdx = ROD_SPR[p.rod] || 0;
+  const hp = chHandPos(p.dir);
+  const base = { down: 0.12, up: 0.12, right: -0.42, left: 0.42 }[p.dir] || 0.12;
+  let ang = base;
+  if (st === 'cast') ang = base - 0.34 + Math.sin(t * 10) * 0.07;                 // 캐스팅 직후 살짝 젖혀진 각
+  else if (st === 'wait') ang = base + Math.sin(t * 2.1 + (p.x || 0) * 0.04) * 0.06; // 잔잔한 기울기
+  else if (st === 'bite') ang = base + Math.sin(t * 24) * 0.1;                      // 빠른 흔들림
+  else if (st === 'mini') ang = base + Math.sin(t * 28) * 0.19 + Math.sin(t * 12.5) * 0.07; // 릴 감는 떨림
+  const hx = feetX + (hp.x - PF.ax) * s, hy = feetY + (hp.y - PF.ay) * s;
+  const tip = drawHeldRod(g, rodIdx, hx, hy, 23, ang, p.dir);
+
+  const bx = Math.round(p.bx || 0), by = Math.round(p.by || 0);
+  const mini = st === 'mini', bite = st === 'bite';
+  let bobberX = bx, bobberY = by, jump = 0;
+  if (st === 'wait') bobberY += Math.sin(t * 3 + bx * 0.1) * 1.5;
+  else if (bite) { jump = Math.abs(Math.sin(t * 18)) * 4; bobberX += Math.sin(t * 40) * 1.2; bobberY += jump * 0.4; }
+  else if (mini) { bobberX += Math.sin(t * 22) * 2.6; bobberY += Math.abs(Math.sin(t * 15)) * 1.6; }
+
+  // 1) 낚싯줄 — 로드 끝(tip) → 찌 꼭대기 (살짝 처지는 곡선)
+  const lineEndY = bobberY - 14;
+  g.strokeStyle = bite ? 'rgba(255,246,214,0.95)' : 'rgba(240,246,250,0.8)';
+  g.lineWidth = bite ? 1.15 : 0.9;
+  g.beginPath(); g.moveTo(tip.x, tip.y);
+  g.quadraticCurveTo((tip.x + bobberX) / 2, (tip.y + lineEndY) / 2 + (mini ? 2 : 5.5), bobberX, lineEndY);
+  g.stroke();
+
+  // 2) 물결 링 — 대기(잔물결) / 입질(격렬) / 릴(첨벙임)
+  if (st === 'wait') drawFriendFishRings(g, bx, by, t, 0.55, 17, 2, 0.95, 'rgba(236,252,255,1)');
+  else if (bite) drawFriendFishRings(g, bx, by, t, 1.9, 26, 3, 0.95, 'rgba(255,250,225,1)');
+  else if (mini) drawFriendFishRings(g, bx, by, t, 2.3, 22, 3, 0.9, 'rgba(214,247,255,1)');
+  else if (st === 'cast') drawFriendFishRings(g, bx, by, t, 0.9, 14, 1, 0.8, 'rgba(232,251,255,0.95)');
+
+  // 3) 찌 (물표면 하이라이트 → 물그림자 → 몸통 → 빨간 띠 → 꼭지) + 잔물결 반짝임
+  g.fillStyle = 'rgba(240,252,255,0.5)'; g.beginPath(); g.ellipse(bobberX, by + 2, 10, 3.4, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(24,50,64,0.32)'; g.beginPath(); g.ellipse(bobberX, by + 2.5, 8, 3.2, 0, 0, TAU); g.fill();
+  g.fillStyle = '#3a2418'; g.fillRect(bobberX - 4, bobberY - 9, 8, 10);
+  g.fillStyle = '#f4f0ea'; g.fillRect(bobberX - 4, bobberY - 9, 8, 5);
+  g.fillStyle = '#e0443a'; g.fillRect(bobberX - 4, bobberY - 4, 8, 5);
+  g.fillStyle = '#3a2418'; g.fillRect(bobberX - 1, bobberY - 15, 2, 6);
+  const gl = (Math.sin(t * 2.6 + (p.id || 0) * 1.7) + 1) / 2;
+  if (gl > 0.55) { g.fillStyle = 'rgba(255,255,255,' + ((gl - 0.55) * 1.4).toFixed(2) + ')'; g.fillRect(bobberX - 2, bobberY - 8, 2, 2); }
+
+  // 4) 미니게임(릴): 찌 주변 물방울이 튀는 첨벙임
+  if (mini) {
+    for (let i = 0; i < 6; i++) {
+      const ph = t * 7 + i * 1.3;
+      const a = Math.abs(Math.sin(ph));
+      if (a < 0.3) continue;
+      g.fillStyle = 'rgba(235,252,255,' + (0.55 + a * 0.45).toFixed(2) + ')';
+      const dx = Math.sin(ph * 1.7 + i) * 11, dy = -a * 8;
+      g.fillRect(Math.round(bx + dx), Math.round(by - 3 + dy), 2, 2);
+      if (i % 2 === 0) g.fillRect(Math.round(bx + dx) + 1, Math.round(by - 3 + dy) - 2, 1, 1);
+    }
+  }
+
+  // 5) 입질 '!' — 찌 위에서 통통 튀는 또렷한 느낌표 배지
+  if (bite) {
+    const bounce = Math.abs(Math.sin(t * 11)) * 5;
+    const ex = bx, ey = Math.min(by - 32, bobberY - 28) - bounce;
+    g.beginPath(); g.arc(ex, ey, 9, 0, TAU);
+    g.fillStyle = 'rgba(34,24,12,0.92)'; g.fill();
+    g.lineWidth = 1.8; g.strokeStyle = '#ffe27a'; g.stroke();
+    g.font = 'bold 14px NeoDunggeunmo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffe27a'; g.fillText('!', ex, ey + 0.5);
+  }
 }
 
 /* ============================================================

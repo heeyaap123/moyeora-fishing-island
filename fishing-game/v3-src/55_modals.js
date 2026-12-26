@@ -663,6 +663,7 @@ function renderSettingsModal() {
     '<div class="set-row"><span>배경음악 (BGM)</span><input type="range" id="set-bgm" min="0" max="100" value="' + SET.bgm + '"><b id="set-bgm-v">' + SET.bgm + '</b></div>' +
     '<div class="set-row"><span>효과음 (SFX)</span><input type="range" id="set-sfx" min="0" max="100" value="' + SET.sfx + '"><b id="set-sfx-v">' + SET.sfx + '</b></div></div>' +
     '<div class="set-sec"><div class="set-title">🖥 화면 · 해상도</div>' +
+    '<div class="set-row"><span>전체화면</span><button class="btn small ghost" id="set-fs" type="button">⛶ 전체화면</button></div>' +
     '<div class="set-row"><span>해상도</span><div class="seg" id="set-res">' + [['auto', '자동'], ['100', '100%'], ['75', '75%']].map(([v, l]) => '<button class="seg-btn' + (SET.resScale === v ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div></div>' +
     '<div class="set-row"><span>화면 품질</span><div class="seg" id="set-q">' + [['high', '높음'], ['normal', '보통'], ['low', '절전']].map(([v, l]) => '<button class="seg-btn' + (SET.quality === v ? ' on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div></div></div>' +
     '<div class="set-sec"><div class="set-title">⌨ 키 설정 <button class="btn small ghost" id="key-reset">초기화</button></div><div class="key-grid">' + keysHTML + '</div></div>' +
@@ -682,6 +683,9 @@ function renderSettingsModal() {
   const sk = $('#set-skip-tut'); if (sk) sk.onclick = () => { skipTutorial(); renderSettingsModal(); };
   const sv = $('#set-save'); if (sv) sv.onclick = () => { writeSave(); };
   const tt = $('#set-title'); if (tt) tt.onclick = () => { writeSave(true); closeModal(); backToTitle(); };
+  // v1.1: 전체화면 토글 버튼 (설정 모달 안에서도 전환 · 상태에 따라 '전체화면' ↔ '창 모드')
+  const sfs = $('#set-fs'); if (sfs) sfs.onclick = () => { toggleFullscreen().then(() => { if (R.modal && R.modal.type === 'settings') renderSettingsModal(); }); };
+  if (typeof updateFullscreenButtons === 'function') updateFullscreenButtons();
 }
 function assignKey(code) {
   const k = R.listeningKey; if (!k) return;

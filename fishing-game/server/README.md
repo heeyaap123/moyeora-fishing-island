@@ -45,6 +45,13 @@ npm test               # 2클라이언트 스모크 테스트 (끝나면 서버�
 | `AUTO_SAVE_MS` | `1800000` (30분) | 주기 자동 저장 간격 (dirty 계정 flush) |
 | `DIRTY_DEBOUNCE_MS` | `1500` | 변경된 계정의 지연 저장 (크래시 안전망) |
 | `TOURNAMENT_MS` | `600000` (10분) | 대회 기본 진행 시간 (`start` 시 `durationSec` 로 지정 가능, 60초~60분) |
+| `SUPABASE_URL` | (없음) | **v1.1 선택** · Supabase 프로젝트 URL (끝 `/` 자동 제거) |
+| `SUPABASE_SERVICE_ROLE_KEY` | (없음) | **v1.1 선택** · Supabase service_role 키 — `SUPABASE_URL` 과 **둘 다** 있을 때만 원격 영구 저장 활성 (없으면 기존 `players.json` 전용) |
+
+> **v1.1 Supabase REST 저장 (무의존성 · Node 22 내장 `fetch`)** — 테이블 `fishing_store(key text primary key, value jsonb not null, updated_at timestamptz default now())` 의 행 `key='players_state'` 를 사용한다.
+> - 기동 시 `start()` 가 포트를 열기 **전에** `GET /rest/v1/fishing_store?key=eq.players_state&select=value,updated_at` 로 계정을 불러온다 (`[storage] loaded N accounts from supabase` · 비어 있으면 `supabase-empty`). 실패하면 로컬 파일 캐시로 폴백하고 서버는 그대로 뜼다(키는 로그에 남기지 않음).
+> - 저장(flush) 시 로컬 `players.json` (캐시/백업) 과 함께 `POST /rest/v1/fishing_store?on_conflict=key` (`Prefer: resolution=merge-duplicates,return=minimal`) 로 upsert.
+> - `/health` 의 `storage.backend` 가 `supabase` / `file` 로 어떤 저장소가 활성인지 보여 준다. `node test_supabase.js` 로 mock 검증 가능.
 
 ---
 
@@ -200,7 +207,7 @@ net.tradeRequest(pid) / tradeAccept(id) / tradeUpdate(id, offer) / tradeConfirm(
 3. 배포 후 `https://<서비스이름>.onrender.com/health` 가 `{"ok":true,…}` 를 반환하면 성공
 4. 서버 주소: `wss://<서비스이름>.onrender.com/ws` → `fishing-game/desktop/config.json` 의 `serverUrl` 에 넣기
 - ⚠️ **무료 플랜**: 15분 접속이 없으면 잠들고 첫 접속에 **30~60초** 깨어나는 시간이 걸린다 → PC 앱이 시작 시 `/health` 핑으로 미리 깨우고 "서버 깨우는 중" 안내를 띄우면 좋다 (`window.fishingDesktop.pingServer()`)
-- ⚠️ **무료 인스턴스 디스크는 임시 저장소** — 재배포/잠듦 해제 때 `players.json` 이 초기화될 수 있다. 캐릭터를 영구 보존하려면 *Disks* 에서 유료 디스크를 `/var/data` 에 붙이고 환경변수 `DATA_DIR=/var/data` 추가
+- ⚠️ **무료 인스턴스 디스크는 임시 저장소** — 재배포/잠듦 해제 때 `players.json` 이 초기화될 수 있다. 캐릭터를 영구 보존하려면 *Disks* 에서 유료 디스크를 `/var/data` 에 붙이고 환경변수 `DATA_DIR=/var/data` 추가 **(또는 v1.1: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` 를 넣어 Supabase REST 영구 저장을 켜면 디스크 없이도 계정이 보존된다 — `/health` 의 `storage.backend: 'supabase'` 로 확인)**
 
 ### Railway
 ```bash

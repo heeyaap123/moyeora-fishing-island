@@ -37,6 +37,8 @@ function applyIsland(i, opts) {
   // NPC 재배치
   R.npcs = [];
   NpcList();
+  // v1.1: 해변 쓰레기 — 첫 입장이면 모래사장에 2개 스폰 (NPC 목록 확정 뒤 검증하도록 여기서 호출)
+  if (R.started) beachOnEnter(i);
   // 플레이어 위치
   const p = R.player;
   const sp = (opts.keepPos && S.pos) ? S.pos : WORLD.spawn;

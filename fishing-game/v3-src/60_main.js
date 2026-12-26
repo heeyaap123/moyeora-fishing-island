@@ -256,6 +256,8 @@ function renderWorld(dt) {
   drawRipples(g, R);
   // 찌
   drawBobber(g, R, t);
+  // v1.1: 해변에 밀려온 쓰레기 (모래사장 위 · 캐릭터 아래 레이어)
+  drawBeachTrash(g, R, t);
 
   // Y 정렬 개체 (플레이어 · NPC · 가로등 전경 — 발밑 y 기준 Stardew식 깊이 정렬)
   const ents = [];
@@ -304,7 +306,7 @@ function renderWorld(dt) {
   // 상호작용 프롬프트
   if (R.promptTarget && R.promptKey) {
     const o = R.promptTarget;
-    const oy = o.id && R.npcs.includes(o) ? o.y - o.h - 8 : (o.chest !== undefined ? o.y - 34 : o.y - 12);
+    const oy = o.id && R.npcs.includes(o) ? o.y - o.h - 8 : (o.chest !== undefined ? o.y - 34 : (o.kind === 'beach' ? o.y - 26 : o.y - 12));
     drawPrompt(g, o.x, oy, R.promptKey, t);
   }
 
@@ -404,6 +406,8 @@ function step(dt) {
     if (R.mg) updateMinigame(dt);
     else updateFishing(dt);
   }
+  // v1.1: 멀티 — 내 낚시 모션 상태(cast/wait/bite/mini/idle + 찌 좌표 + 낚싯대)를 친구들에게 동기화
+  if (isMultiMode()) netFishSync();
   if (!R.modal && !R.curtain) updateFlopping(dt);
   updateParticles(R.particles, dt);
   for (let i = R.ripples.length - 1; i >= 0; i--) {
@@ -445,6 +449,8 @@ function bindKeyboard() {
     const tag = (e.target && e.target.tagName) || '';
     if (R.listeningKey) { e.preventDefault(); assignKey(e.code); return; }
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    // v1.1: F11 전체화면 토글 (Electron 래퍼에서는 메인 프로세스가 직접 처리)
+    if (e.code === 'F11') { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
     if (R.screen === 'create') { if (e.code === 'Escape') { showScreen('title'); refreshTitle(); } else if (e.code === 'Enter') { confirmCreate(); } return; }
     if (R.screen !== 'game') { if (e.code === 'Escape' && R.modal) modalEscape(); return; }
     if (R.curtain) { if (e.code === 'Escape' && R.curtain.phase === 'hold') exitWardrobe(); return; }
@@ -532,6 +538,9 @@ function bindCanvasPointer() {
     if (R.fish.state === 'bite') { startMinigame(); return; }
     if (R.fish.state === 'idle') {
       const w = toWorld(ev);
+      // v1.1: 해변 쓰레기를 직접 클릭해 주울 수 있다 (가까이 있을 때)
+      const btr = beachTrashAtWorld(w.x, w.y);
+      if (btr) { pickBeachTrash(btr); return; }
       tryCastTo(w.x, w.y);
     }
   });
@@ -546,8 +555,10 @@ function bindCanvasPointer() {
 function showTouchUI() {
   R.touch.enabled = true;
   const el = $('#touch-ui'); if (el) el.classList.remove('hidden');
+  // v1.1: 모바일 레이아웃이 되면 채팅 기록은 💬 배지(접힘)로 시작해 조이스틱을 가리지 않는다
+  if (typeof chatLogSyncLayout === 'function') chatLogSyncLayout(true);
 }
-function hideTouchUI() { R.touch.enabled = false; const el = $('#touch-ui'); if (el) el.classList.add('hidden'); }
+function hideTouchUI() { R.touch.enabled = false; const el = $('#touch-ui'); if (el) el.classList.add('hidden'); if (typeof chatLogSyncLayout === 'function') chatLogSyncLayout(true); }
 function bindTouchControls() {
   const joy = $('#joy'), knob = $('#joy-knob');
   let joyId = null;
@@ -571,6 +582,80 @@ function bindTouchControls() {
 }
 
 /* ============================================================
+   v1.1: 전체화면 토글 — Electron 래퍼(window.fishingDesktop.toggleFullscreen) 우선,
+   아니면 표준 Fullscreen API, 둘 다 막혔으면 정중한 토스트로 안내 (F11 · HUD ⛶ · 설정 모달 공통)
+   ============================================================ */
+function fullscreenMode() {
+  try {
+    if (typeof window !== 'undefined' && window.fishingDesktop && typeof window.fishingDesktop.toggleFullscreen === 'function') return 'desktop';
+    const de = document.documentElement;
+    if (de && (de.requestFullscreen || de.webkitRequestFullscreen) && (document.exitFullscreen || document.webkitExitFullscreen)) return 'web';
+  } catch (e) { }
+  return 'none';
+}
+function isFullscreenNow() {
+  try {
+    if (fullscreenMode() === 'desktop') return !!R.fsDesktop;
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  } catch (e) { return false; }
+}
+function updateFullscreenButtons() {
+  const on = isFullscreenNow();
+  const b = document.getElementById('hud-btn-fs');
+  if (b) {
+    b.textContent = on ? '⤡' : '⛶';
+    b.title = on ? '창 모드로 전환 (F11)' : '전체화면 (F11)';
+    b.setAttribute('aria-label', on ? '창 모드' : '전체화면');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.classList.toggle('fs-on', on);
+  }
+  const sb = document.getElementById('set-fs');
+  if (sb) {
+    sb.textContent = on ? '⤡ 창 모드' : '⛶ 전체화면';
+    sb.classList.toggle('on', on);
+  }
+  return on;
+}
+async function toggleFullscreen() {
+  try { AudioSys.sfx('click'); } catch (e) { }
+  const mode = fullscreenMode();
+  if (mode === 'desktop') {
+    try {
+      const res = await window.fishingDesktop.toggleFullscreen();
+      R.fsDesktop = typeof res === 'boolean' ? res : !R.fsDesktop;
+      updateFullscreenButtons();
+      toast(R.fsDesktop ? '전체화면으로 전환했어요 (창 모드: ⤡ · F11)' : '창 모드로 전환했어요 (전체화면: ⛶ · F11)', 'info');
+      return R.fsDesktop;
+    } catch (e) {
+      toast('전체화면 전환에 실패했어요', 'bad');
+      return false;
+    }
+  }
+  if (mode === 'web') {
+    try {
+      const fe = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fe) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        const de = document.documentElement;
+        if (de.requestFullscreen) await de.requestFullscreen();
+        else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
+      }
+    } catch (e) {
+      // 샌드박스(미니앱 등)에서 막힌 경우 — 서버는 그대로 둔 채 안내만 한다
+      toast('이 환경에서는 전체화면이 막혀 있어요 — PC 앱(.exe)이나 브라우저에서 사용할 수 있어요', 'info');
+    }
+    setTimeout(updateFullscreenButtons, 60);
+    const on = isFullscreenNow();
+    updateFullscreenButtons();
+    return on;
+  }
+  toast('이 환경에서는 전체화면을 지원하지 않아요 — PC 앱(.exe)이나 브라우저에서 사용할 수 있어요', 'info');
+  return false;
+}
+
+/* ============================================================
    초기화 · 부팅
    ============================================================ */
 function bindStaticUI() {
@@ -585,6 +670,11 @@ function bindStaticUI() {
   $('#hud-btn-bag').onclick = () => { if (R.started && !R.modal && !R.dialogue && !R.curtain) openModal('bag'); };
   $('#hud-btn-set').onclick = () => { if (R.started && !R.modal && !R.curtain) openModal('settings'); };
   $('#hud-btn-save').onclick = () => { if (R.started) writeSave(); };
+  // v1.1: 전체화면 토글 버튼 (HUD ⛶) + 상태 동기화(ESC 등으로 브라우저가 빠져나올 때 포함)
+  const fsb = $('#hud-btn-fs'); if (fsb) fsb.onclick = () => { toggleFullscreen(); };
+  document.addEventListener('fullscreenchange', () => updateFullscreenButtons());
+  document.addEventListener('webkitfullscreenchange', () => updateFullscreenButtons());
+  updateFullscreenButtons();
   $('#hud-online').onclick = () => { if (R.started && !R.modal && !R.curtain) { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); } };
   $('#hotbar').addEventListener('pointerdown', (e) => e.stopPropagation());
   document.addEventListener('pointerup', () => { $$('.mg-btn.down').forEach((b) => b.classList.remove('down')); }, { passive: true });
@@ -604,6 +694,7 @@ async function boot() {
   // 터치 기기 감지
   if (FORCE_TOUCH || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) R.touch.enabled = true;
   bindStaticUI(); bindKeyboard(); bindCanvasPointer(); bindTouchControls();
+  initChatLog();
   resizeCanvas();
   showScreen('title'); refreshTitle();
   requestAnimationFrame(frame);
@@ -651,6 +742,17 @@ window.__g = {
     const fl = { id: R.flopSeq++, x: R.player.x + 8, y: R.player.y + 10, tMax: 10, t: 10, seed: 1, chest: false, speciesId: sp, cm: c, kg: kk, price: pr, grade: f.g };
     R.flopping.push(fl); pickFlopped(fl); return fl;
   },
+  /* v1.1 QA 훅 — 해변 쓰레기 · 채팅 기록 */
+  beachList: () => beachList().map((t) => ({ id: t.id, x: t.x, y: t.y, type: t.type, name: BEACH_TRASH_NAME[t.type] })),
+  beachState: () => ({ island: S.island | 0, count: beachList().length, max: BEACH_MAX, next: BEACH_NEXT[S.island | 0], elapsed: BEACH_EL[S.island | 0], inited: BEACH_INITED.slice(), all: BEACH_TRASH.map((a) => a.length) }),
+  beachForceTimer() { const i = clamp(S.island | 0, 0, 3); BEACH_EL[i] = BEACH_NEXT[i] + 0.01; },
+  beachPickNearest: () => pickBeachTrash(nearestBeachTrash(80)),
+  chatLog: () => chatLog.slice(),
+  chatLogUi: () => ({ open: CHATLOG_UI.open, unread: CHATLOG_UI.unread, touch: CHATLOG_UI.touch, count: chatLog.length }),
+  chatLogSetOpen, chatLogToggle, chatLogRender, chatLogClear,
+  netFishSync, netFishDesc,
+  /* v1.1 QA/디버그 훅 — 전체화면 */
+  toggleFullscreen, isFullscreenNow, updateFullscreenButtons, fullscreenMode,
   setDexFilter(v) { DEX_FILTER = v; },
   openCreateSafe: openCreate, confirmCreate,
   renderBag: () => { if (R.modal && R.modal.type === 'bag') renderBagModal(); },

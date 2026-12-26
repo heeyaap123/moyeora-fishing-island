@@ -60,6 +60,7 @@
       <div id="hud-right">
         <button id="hud-btn-bag" class="hud-btn" title="가방 · 장비 (Tab)">🎒</button>
         <button id="hud-btn-set" class="hud-btn" title="설정 (Esc)">⚙</button>
+        <button id="hud-btn-fs" class="hud-btn fs-btn" type="button" title="전체화면 (F11)" aria-label="전체화면" aria-pressed="false">⛶</button>
         <button id="hud-btn-save" class="hud-btn" title="직접 저장">💾</button>
       </div>
     </div>
@@ -68,6 +69,16 @@
     <div id="legend-banner" class="legend-banner hidden"></div>
     <div id="minigame" class="hidden"></div>
     <div id="chatbar" class="hidden"></div>
+    <!-- v1.1: 채팅 기록 (데스크톱: 핫바 왼쪽 위 카드 · 모바일: 💬 배지) -->
+    <div id="chatlog" class="chatlog hidden">
+      <div class="cl-head" id="cl-head">
+        <span class="cl-title">💬 채팅 기록</span>
+        <span class="cl-unread" id="cl-unread"></span>
+        <button class="cl-toggle" id="cl-toggle" type="button" title="채팅 기록 접기" aria-label="채팅 기록 접기/펼치기" aria-expanded="true">▾</button>
+      </div>
+      <div class="cl-body" id="cl-body"></div>
+    </div>
+    <button id="cl-badge" class="cl-badge hidden" type="button" title="채팅 기록 열기" aria-label="채팅 기록 열기">💬<span class="cl-dot hidden" id="cl-dot">0</span></button>
     <div id="hotbar"></div>
     <div id="touch-ui" class="hidden">
       <div id="joy"><div id="joy-knob"></div></div>

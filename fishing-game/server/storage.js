@@ -4,9 +4,16 @@
    · 파일: data/players.json  (원자적 쓰기: tmp → fsync → rename, 이전 파일은 .bak)
    · 메모리의 players Map 이 기준이며, dirty 표시된 계정만 디스크로 내려쓴다.
    · flush() 는 직렬화된 Promise 체인으로 실행돼 동시 쓰기 충돌이 없다.
+   · v1.1: 선택적 Supabase REST 영구 저장(무의존성 — Node 22 내장 fetch)
+       환경변수 SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 둘 다 있으면
+       테이블 fishing_store (key text primary key, value jsonb, updated_at timestamptz) 의
+       key='players_state' 행을 읽고(loadRemote) 덮어쓴다(upsert). 둘 다 없으면 예전과 뚜같이 로컬 파일만 쓴다.
    ============================================================ */
 const fs = require('fs');
 const path = require('path');
+
+const SUPABASE_TABLE = 'fishing_store';
+const SUPABASE_ROW_KEY = 'players_state';
 
 /** 닉네임 → 계정 키 (NFC · 앞뒤 공백 제거 · 연속 공백 1칸 · 소문자) */
 function accountKey(nick) {
@@ -36,6 +43,100 @@ class PlayerStore {
     this._debounceTimer = null;
     this._version = 0;
     this._writing = false;
+    // v1.1: 선택적 Supabase REST 저장 (opts 가 있으면 그 값 우선 · 없으면 환경변수)
+    const rawUrl = opts.supabaseUrl !== undefined ? opts.supabaseUrl : process.env.SUPABASE_URL;
+    const rawKey = opts.supabaseKey !== undefined ? opts.supabaseKey : process.env.SUPABASE_SERVICE_ROLE_KEY;
+    this.supabaseUrl = String(rawUrl || '').trim().replace(/\/+$/, '');
+    this.supabaseKey = String(rawKey || '').trim();
+    this.supabaseEnabled = !!(this.supabaseUrl && this.supabaseKey);
+    this.lastRemoteAt = 0;
+    this.lastRemoteOk = null;   // null = 아직 없음 · true/false = 마지막 원격 쓰기 성공 여부
+  }
+
+  /* ---------------- v1.1: Supabase REST (zero-dependency fetch) ---------------- */
+  _sbHeaders(extra) {
+    return Object.assign({ apikey: this.supabaseKey, Authorization: 'Bearer ' + this.supabaseKey }, extra || {});
+  }
+  /**
+   * 원격(settings 테이블 fishing_store · key='players_state')에서 계정 불러오기.
+   * server.js start() 가 연결을 받기 전에 await 한다.
+   * 반환: Promise<{ok, count?, status?, error?, skipped?}> — 실패해도 절대 throw 하지 않는다.
+   */
+  async loadRemote() {
+    if (!this.supabaseEnabled) return { ok: false, skipped: true, reason: 'supabase-not-configured' };
+    if (typeof fetch !== 'function') {
+      this.log('[storage] fetch 없음 (Node 18+) — supabase load 건너뜀');
+      return { ok: false, error: 'no-fetch' };
+    }
+    const url = `${this.supabaseUrl}/rest/v1/${SUPABASE_TABLE}?key=eq.${SUPABASE_ROW_KEY}&select=value,updated_at`;
+    try {
+      const res = await fetch(url, { method: 'GET', headers: this._sbHeaders({ Accept: 'application/json' }) });
+      if (!res.ok) {
+        let body = ''; try { body = await res.text(); } catch (e) { }
+        this.log(`[storage] supabase load 실패: HTTP ${res.status}${body ? ' ' + body.slice(0, 160) : ''}`);
+        return { ok: false, status: res.status };
+      }
+      let rows;
+      try { rows = await res.json(); } catch (e) { rows = null; }
+      const row = Array.isArray(rows) ? rows[0] : (rows && typeof rows === 'object' ? rows : null);
+      const value = row && row.value;
+      if (value && typeof value === 'object' && value.players && typeof value.players === 'object') {
+        let n = 0;
+        for (const [key, rec] of Object.entries(value.players)) {
+          if (!rec || typeof rec !== 'object' || !rec.save) continue;
+          rec.key = key;
+          this.players.set(key, rec);
+          n++;
+        }
+        this.lastSavedAt = value.savedAt || (row.updated_at ? (Date.parse(row.updated_at) || 0) : 0);
+        this.loaded = true;
+        this.lastLoadSource = 'supabase';
+        this.log(`[storage] loaded ${this.players.size} accounts from supabase`);
+        return { ok: true, count: this.players.size };
+      }
+      this.loaded = true;
+      this.lastLoadSource = 'supabase-empty';
+      this.log('[storage] loaded 0 accounts from supabase (빈 저장소)');
+      return { ok: true, count: 0 };
+    } catch (err) {
+      // 키는 절대 로그에 남기지 않는다
+      this.log(`[storage] supabase load 오류: ${err && err.message ? err.message : err}`);
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+  /** 원격 upsert (실패해도 throw 하지 않고 false) */
+  async _pushRemote(playersObj, at) {
+    if (!this.supabaseEnabled) return true;
+    if (typeof fetch !== 'function') return false;
+    const url = `${this.supabaseUrl}/rest/v1/${SUPABASE_TABLE}?on_conflict=key`;
+    const body = JSON.stringify({
+      key: SUPABASE_ROW_KEY,
+      value: { v: 1, savedAt: at, players: playersObj },
+      updated_at: new Date(at).toISOString(),
+    });
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: this._sbHeaders({
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        }),
+        body,
+      });
+      if (!res.ok) {
+        let t = ''; try { t = await res.text(); } catch (e) { }
+        this.lastRemoteOk = false;
+        this.log(`[storage] supabase save 실패: HTTP ${res.status}${t ? ' ' + t.slice(0, 160) : ''}`);
+        return false;
+      }
+      this.lastRemoteOk = true;
+      this.lastRemoteAt = at;
+      return true;
+    } catch (err) {
+      this.lastRemoteOk = false;
+      this.log(`[storage] supabase save 오류: ${err && err.message ? err.message : err}`);
+      return false;
+    }
   }
 
   /* ---------------- 로드 ---------------- */
@@ -127,13 +228,17 @@ class PlayerStore {
     try { await fs.promises.copyFile(this.file, this.bak); } catch (e) { /* 첫 저장이면 없음 */ }
     await fs.promises.rename(tmp, this.file);  // 같은 폴더 내 rename = 원자적 교체
 
+    // v1.1: Supabase 설정 시 원격에도 upsert (로컬 파일은 캐시/백업으로 유지 · 실패해도 서버는 계속 동작)
+    let remoteOk = null;
+    if (this.supabaseEnabled) remoteOk = await this._pushRemote(playersObj, at);
+
     this.lastSavedAt = at;
     this._writing = false;
     if (versionAtStart === this._version) this.dirty.clear();
     else {
       // 쓰는 동안 추가 변경이 있었다면 그대로 dirty 유지
     }
-    return { ok: true, written: Object.keys(playersObj).length, bytes: Buffer.byteLength(payload), at };
+    return { ok: true, written: Object.keys(playersObj).length, bytes: Buffer.byteLength(payload), at, remote: remoteOk };
   }
 
   /** 프로세스 종료 직전 동기 저장 (비동기 flush 실패 대비 최후 안전망) */
@@ -158,11 +263,14 @@ class PlayerStore {
 
   stats() {
     return {
+      backend: this.supabaseEnabled ? 'supabase' : 'file',
       file: path.basename(this.file),
       dir: this.dir,
       accounts: this.players.size,
       dirty: this.dirty.size,
       lastSavedAt: this.lastSavedAt,
+      lastRemoteAt: this.lastRemoteAt,
+      lastRemoteOk: this.lastRemoteOk,
       loadedFrom: this.lastLoadSource,
     };
   }

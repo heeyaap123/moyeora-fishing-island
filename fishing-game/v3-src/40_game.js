@@ -368,6 +368,8 @@ function tickWorld(dt) {
     } else if (writeSave(true)) { toast('자동 저장 완료 (30분마다)', 'good'); }
     updateHUD();
   }
+  // v1.1: 해변 쓰레기 — 현재 섬에 60~90초마다 1개씩 밀려온다 (최대 4개)
+  beachTick(dt);
 }
 function rollWeather() {
   const r = Math.random();
@@ -1012,6 +1014,8 @@ function interactAction() {
   if (F.state === 'cast' || F.state === 'wait' || F.state === 'mg') return;
   const fl = nearestFlopInRange();
   if (fl) { pickFlopped(fl); return; }
+  const btr = nearestBeachTrash();
+  if (btr) { pickBeachTrash(btr); return; }
   const npc = findNearestNPC();
   if (npc) { talkToNPC(npc); return; }
   const obj = findNearestObject();
@@ -1032,8 +1036,10 @@ function updatePrompt() {
   const fl = nearestFlopInRange();
   if (fl) { tgt = fl; key = 'F 줍기' + (fl.chest ? ' (보물!)' : ''); }
   else if (!R.mg && R.fish.state === 'idle') {
+    const btr = nearestBeachTrash();
     const npc = findNearestNPC();
-    if (npc) { tgt = npc; key = 'F 대화'; }
+    if (btr) { tgt = btr; key = 'F 줍기 (쓰레기)'; }
+    else if (npc) { tgt = npc; key = 'F 대화'; }
     else { const o = findNearestObject(); if (o) { tgt = o; key = 'F ' + (o.id === 'wardrobe' ? '옷장' : o.id === 'recycle' ? '재활용' : o.id === 'ferry' ? '나룻배' : '상점'); } }
   }
   R.promptTarget = tgt; R.promptKey = key;
