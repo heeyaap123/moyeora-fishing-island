@@ -1500,9 +1500,9 @@ const GRADES = {
 /* ---------------- 미끼 4종 (등급 확률 합 100%) ---------------- */
 const BAITS = {
   basic: { id: 'basic', name: '기본 미끼', maxCm: 22, unitPrice: 3, weights: [85, 12, 2.7, 0.3], col: '#f08a9a', desc: '최대 22cm · 가성비 입문용' },
-  mid: { id: 'mid', name: '중급 미끼', maxCm: 50, unitPrice: 6, weights: [70, 21, 7.5, 1.5], col: '#f2c14e', desc: '최대 50cm · 희귀 확률 ↑' },
-  high: { id: 'high', name: '고급 미끼', maxCm: 100, unitPrice: 20, weights: [55, 26, 15, 4], col: '#b07be0', desc: '최대 100cm · 레어·전설 ↑' },
-  golden: { id: 'golden', name: '황금 미끼', maxCm: 9999, unitPrice: 90, weights: [38, 29, 23, 10], col: '#ffd452', desc: '100cm+ · 전설 10%' },
+  mid: { id: 'mid', name: '중급 미끼', maxCm: 50, unitPrice: 12, weights: [70, 21, 7.5, 1.5], col: '#f2c14e', desc: '최대 50cm · 희귀 확률 ↑' },
+  high: { id: 'high', name: '고급 미끼', maxCm: 100, unitPrice: 40, weights: [55, 26, 15, 4], col: '#b07be0', desc: '최대 100cm · 레어·전설 ↑' },
+  golden: { id: 'golden', name: '황금 미끼', maxCm: 9999, unitPrice: 180, weights: [38, 29, 23, 10], col: '#ffd452', desc: '100cm+ · 전설 10%' },
 };
 const BAIT_IDS = ['basic', 'mid', 'high', 'golden'];
 
@@ -1938,10 +1938,10 @@ const SHOP_COMMON = [
   { id: 'bag16', kind: 'bag', cap: 16, name: '방수 낚시 배낭 (16칸)', price: 2000, desc: '가방 16칸으로 확장' },
   { id: 'bag24', kind: 'bag', cap: 24, name: '전문가 대용량 트렁크 (24칸)', price: 6500, desc: '가방 24칸으로 확장' },
   { id: 'bag32', kind: 'bag', cap: 32, name: '산호왕 만능 박스 (32칸)', price: 18000, desc: '가방 32칸으로 확장' },
-  { id: 'bait_basic10', kind: 'bait', bait: 'basic', qty: 10, name: '기본 미끼 ×10', price: 150, desc: '최대 22cm · 개당 15G' },
-  { id: 'bait_mid5', kind: 'bait', bait: 'mid', qty: 5, name: '중급 미끼 ×5', price: 400, desc: '최대 50cm · 개당 80G · 희귀 확률 ↑' },
-  { id: 'bait_high3', kind: 'bait', bait: 'high', qty: 3, name: '고급 미끼 ×3', price: 750, desc: '최대 100cm · 개당 250G · 레어·전설 ↑' },
-  { id: 'bait_golden1', kind: 'bait', bait: 'golden', qty: 1, name: '황금 미끼 ×1', price: 900, desc: '100cm+ · 전설 10%' },
+  { id: 'bait_basic10', kind: 'bait', bait: 'basic', qty: 10, name: '기본 미끼 ×10', price: 30, desc: '최대 22cm · 개당 3G' },
+  { id: 'bait_mid5', kind: 'bait', bait: 'mid', qty: 5, name: '중급 미끼 ×5', price: 60, desc: '최대 50cm · 개당 12G · 희귀 확률 ↑' },
+  { id: 'bait_high3', kind: 'bait', bait: 'high', qty: 3, name: '고급 미끼 ×3', price: 120, desc: '최대 100cm · 개당 40G · 레어·전설 ↑' },
+  { id: 'bait_golden1', kind: 'bait', bait: 'golden', qty: 1, name: '황금 미끼 ×1', price: 180, desc: '100cm+ · 전설 10%' },
 ];
 const SHOP_RODS_BY_ISLAND = [
   [{ id: 'bamboo', kind: 'rod', name: '대나무 낚싯대', price: 1200, desc: '1섬 · A/D 리듬 미니게임 · 캐스팅 속도 +3%' }],
