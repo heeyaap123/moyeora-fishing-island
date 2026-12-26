@@ -488,6 +488,7 @@ function bindKeyboard() {
     if (e.code === 'Escape') { e.preventDefault(); openModal('settings'); return; }
     if (e.code === SET.keys.chat || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
     if (e.code === SET.keys.rodToggle) { toggleRodInHand(); return; }
+    if (e.code === 'KeyB') { if (!e.repeat) cycleBait(); return; }
     if (e.code === SET.keys.interact) { if (!e.repeat) interactAction(); return; }
     if (e.code === SET.keys.cast) {
       e.preventDefault();

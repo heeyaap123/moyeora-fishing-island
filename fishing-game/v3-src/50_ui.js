@@ -88,10 +88,18 @@ function updateHotbar() {
 function cycleBait() {
   const have = BAIT_IDS.filter((id) => countBait(id) > 0);
   if (!have.length) { toast('가진 미끼가 없어요', 'info'); return; }
+  if (have.length === 1) {
+    const id = have[0];
+    S.equip.bait = id;
+    updateHotbar();
+    toast('현재 미끼: ' + BAITS[id].name + ' ×' + countBait(id) + ' (' + BAITS[id].desc + ')', 'info');
+    return;
+  }
   const i = have.indexOf(S.equip.bait);
-  S.equip.bait = have[(i + 1) % have.length];
+  const next = have[(i + 1) % have.length];
+  S.equip.bait = next;
   AudioSys.sfx('equip'); updateHotbar(); queueSave();
-  toast('미끼 장착: ' + BAITS[S.equip.bait].name + ' ×' + countBait(S.equip.bait), 'info');
+  toast('미끼 장착: ' + BAITS[next].name + ' ×' + countBait(next) + ' (' + BAITS[next].desc + ')', 'info');
 }
 
 /* ============================================================

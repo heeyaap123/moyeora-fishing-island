@@ -342,7 +342,6 @@ function claimQuest(q, scope) {
   if (q.claimed || q.prog < q.need) return;
   q.claimed = true;
   S.coins += q.reward; S.counters.earned += q.reward;
-  if (q.id === 'w_dex') addBait('golden', 1);
   if (scope === 'daily') S.counters.dailyDone++;
   AudioSys.sfx('coin'); toast('퀘스트 보상 +' + q.reward + 'G', 'good');
   checkAchievements(); updateHUD(); queueSave();

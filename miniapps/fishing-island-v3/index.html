@@ -3941,7 +3941,6 @@ function claimQuest(q, scope) {
   if (q.claimed || q.prog < q.need) return;
   q.claimed = true;
   S.coins += q.reward; S.counters.earned += q.reward;
-  if (q.id === 'w_dex') addBait('golden', 1);
   if (scope === 'daily') S.counters.dailyDone++;
   AudioSys.sfx('coin'); toast('퀘스트 보상 +' + q.reward + 'G', 'good');
   checkAchievements(); updateHUD(); queueSave();
@@ -5020,10 +5019,18 @@ function updateHotbar() {
 function cycleBait() {
   const have = BAIT_IDS.filter((id) => countBait(id) > 0);
   if (!have.length) { toast('가진 미끼가 없어요', 'info'); return; }
+  if (have.length === 1) {
+    const id = have[0];
+    S.equip.bait = id;
+    updateHotbar();
+    toast('현재 미끼: ' + BAITS[id].name + ' ×' + countBait(id) + ' (' + BAITS[id].desc + ')', 'info');
+    return;
+  }
   const i = have.indexOf(S.equip.bait);
-  S.equip.bait = have[(i + 1) % have.length];
+  const next = have[(i + 1) % have.length];
+  S.equip.bait = next;
   AudioSys.sfx('equip'); updateHotbar(); queueSave();
-  toast('미끼 장착: ' + BAITS[S.equip.bait].name + ' ×' + countBait(S.equip.bait), 'info');
+  toast('미끼 장착: ' + BAITS[next].name + ' ×' + countBait(next) + ' (' + BAITS[next].desc + ')', 'info');
 }
 
 /* ============================================================
@@ -8171,6 +8178,7 @@ function bindKeyboard() {
     if (e.code === 'Escape') { e.preventDefault(); openModal('settings'); return; }
     if (e.code === SET.keys.chat || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
     if (e.code === SET.keys.rodToggle) { toggleRodInHand(); return; }
+    if (e.code === 'KeyB') { if (!e.repeat) cycleBait(); return; }
     if (e.code === SET.keys.interact) { if (!e.repeat) interactAction(); return; }
     if (e.code === SET.keys.cast) {
       e.preventDefault();

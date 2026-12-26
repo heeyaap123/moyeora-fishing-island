@@ -1,7 +1,7 @@
 {
   "name": "moyeora-fishing-island-desktop",
   "productName": "모여라 낚시의 섬",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "모여라 낚시의 섬 — PC(Windows) 데스크톱 래퍼 (Electron) · 16인 멀티 서버 자동 연결",
   "main": "main.js",
   "author": "heeyaap",
