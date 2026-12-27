@@ -37,14 +37,21 @@ const achIds = achList.map((a) => a.id);
 const questIds = grab(`Object.keys(NPC_QUESTS)`);
 const defaultQuests = grab(`defaultQuestStates()`);
 const questAcc = grab(`Object.keys(NPC_QUESTS).filter(k => NPC_QUESTS[k].acc).map(k => [k, NPC_QUESTS[k].acc])`);
-const outfits = grab(`typeof CH_OUTFITS !== 'undefined' ? CH_OUTFITS.map(o => o.id) : ['base','hoodie','sailor','overalls','tee']`);
+const outfits = grab(`(() => {
+  const s = new Set(['base','hoodie','sailor','overalls','tee','daily','marine','dandy',
+    'knight','bard','wizard','tropical','royal','detective','ninja','cyber','astro',
+    'scholar','mermaid','angel','samurai','pirate','idol','guardian',
+    'mage','fairy','elf','princess','maid','witch','hanbok','fox','shrine']);
+  if (typeof CH_OUTFITS !== 'undefined') CH_OUTFITS.forEach(o => s.add(o.id));
+  return [...s];
+})()`);
 const hats = grab(`typeof CH_HATS !== 'undefined' ? CH_HATS.map(h => h.id) : [null,'straw','bucket']`);
 const bagTiers = grab(`BAG_TIERS`);
 const grades = grab(`GRADE_KEYS`);
 
 const legend = fish.filter((f) => f.g === 'legend').map((f) => ({ id: f.id, n: f.n, is: f.is }));
-if (fish.length !== 104) {
-  console.error('WARNING: FISH count is ' + fish.length + ' (expected 104)');
+if (fish.length < 104) {
+  console.error('WARNING: FISH count is ' + fish.length + ' (expected >= 104)');
 }
 
 const banner = `'use strict';

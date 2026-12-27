@@ -1012,7 +1012,8 @@ function pickFlopped(fl) {
     bestPrice: Math.max(prev ? prev.bestPrice : 0, fl.price),
   };
   S.counters.caught++;
-  if (typeof onAutoTourCatch === "function" && typeof f !== "undefined") onAutoTourCatch(f, cm || 0); S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
+  if (typeof onAutoTourCatch === "function" && typeof f !== "undefined") onAutoTourCatch(f, fl.cm || 0);
+  S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
   questEvent('catch_any');
   if (fl.grade !== 'common') questEvent('catch_uncommon');
   if (isNew) questEvent('dex_new');

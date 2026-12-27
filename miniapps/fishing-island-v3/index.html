@@ -1103,6 +1103,7 @@ body.mg-on #chatlog, body.mg-on #cl-badge { opacity: 0; pointer-events: none; }
       quests: S.quests ? Object.assign({}, S.quests) : {},
       achievements: S.ach ? Object.assign({}, S.ach) : {},
       unlockedAcc: Array.isArray(S.unlockedAcc) ? S.unlockedAcc.slice() : [],
+      unlockedSets: S.unlockedSets ? Object.assign({}, S.unlockedSets) : {},
       stats,
       owned: S.owned ? { rods: Object.assign({}, S.owned.rods || {}), bags: Object.assign({}, S.owned.bags || {}), clothes: Object.assign({}, S.owned.clothes || {}) } : undefined,
     };
@@ -1127,8 +1128,9 @@ body.mg-on #chatlog, body.mg-on #cl-badge { opacity: 0; pointer-events: none; }
     S.quests = Object.assign({}, save.quests || {});
     S.ach = Object.assign({}, save.achievements || {});
     S.unlockedAcc = (save.unlockedAcc || []).slice();
-    S.counters = Object.assign({ byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0 } }, S.counters || {}, save.stats || {});
-    S.counters.byGrade = Object.assign({ common: 0, uncommon: 0, rare: 0, legend: 0 }, (save.stats && save.stats.byGrade) || S.counters.byGrade);
+    S.unlockedSets = Object.assign({}, save.unlockedSets || {});
+    S.counters = Object.assign({ byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0, mythic: 0 } }, S.counters || {}, save.stats || {});
+    S.counters.byGrade = Object.assign({ common: 0, uncommon: 0, rare: 0, legend: 0, mythic: 0 }, (save.stats && save.stats.byGrade) || S.counters.byGrade);
     if (save.owned) {
       S.owned = Object.assign({}, S.owned || {});
       S.owned.rods = Object.assign({}, S.owned.rods || {}, save.owned.rods || {});
@@ -5257,7 +5259,8 @@ function pickFlopped(fl) {
     bestPrice: Math.max(prev ? prev.bestPrice : 0, fl.price),
   };
   S.counters.caught++;
-  if (typeof onAutoTourCatch === "function" && typeof f !== "undefined") onAutoTourCatch(f, cm || 0); S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
+  if (typeof onAutoTourCatch === "function" && typeof f !== "undefined") onAutoTourCatch(f, fl.cm || 0);
+  S.counters.byGrade[fl.grade] = (S.counters.byGrade[fl.grade] || 0) + 1;
   questEvent('catch_any');
   if (fl.grade !== 'common') questEvent('catch_uncommon');
   if (isNew) questEvent('dex_new');

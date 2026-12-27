@@ -127,7 +127,7 @@ function enrichItem(it) {
 /* ---------------- 세이브 기본값 / 정규화 ---------------- */
 function defaultStats() {
   return {
-    caught: 0, byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0 },
+    caught: 0, byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0, mythic: 0 },
     sold: 0, earned: 0, trash: 0, tokens: 0, chests: 0, dailyDone: 0, npcDone: 0,
     stolen: 0, escaped: 0, secretFound: false, playTime: 0, bestCatch: null,
   };
@@ -151,6 +151,23 @@ function sanitizeAccList(raw) {
   const out = [];
   for (const id of raw) if (typeof id === 'string' && ACC_BY_ID.has(id) && !out.includes(id)) out.push(id);
   return out.slice(0, D.ACCS.length);
+}
+
+const UNLOCKED_SET_RE = /^[mf]:[a-z0-9_]{1,32}$/;
+function sanitizeUnlockedSets(raw, prev) {
+  const out = {};
+  if (prev && typeof prev === 'object') {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v && UNLOCKED_SET_RE.test(k)) out[k] = true;
+    }
+  }
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      if (!UNLOCKED_SET_RE.test(k)) continue;
+      if (v) out[k] = true;
+    }
+  }
+  return out;
 }
 
 function sanitizeDex(raw) {
@@ -237,6 +254,7 @@ function makeNewSave(look) {
     quests: defaultQuests(),
     achievements: {},
     unlockedAcc: accs,
+    unlockedSets: {},
     stats: defaultStats(),
     owned: defaultOwned(),
     createdAt: now,
@@ -253,6 +271,9 @@ function sanitizeSave(raw, prev) {
   const out = structuredClone(prev);
 
   if (r.unlockedAcc !== undefined) out.unlockedAcc = sanitizeAccList(r.unlockedAcc);
+  if (r.unlockedSets !== undefined || prev.unlockedSets !== undefined) {
+    out.unlockedSets = sanitizeUnlockedSets(r.unlockedSets, prev.unlockedSets);
+  }
   out.look = sanitizeLook(r.look !== undefined ? r.look : prev.look, prev.look, out.unlockedAcc);
 
   if (r.gold !== undefined) out.gold = clamp(toInt(r.gold, prev.gold), 0, LIMITS.gold);
@@ -434,7 +455,7 @@ function acceptEscrow(save, incoming) {
 module.exports = {
   LIMITS, DIRS, QUEST_STATES, DEFAULT_LOOK,
   toNum, toInt, clamp, round2, newUid,
-  normNick, sanitizeLook, sanitizeItem, enrichItem, sanitizeBaitStock,
+  normNick, sanitizeLook, sanitizeItem, enrichItem, sanitizeBaitStock, sanitizeUnlockedSets,
   makeNewSave, sanitizeSave, defaultStats, defaultOwned, defaultQuests,
   snapshotHoldings, emptyEscrow, escrowIsEmpty, escrowValue, enrichEscrow,
   firstFreeSlot, freeSlots, releaseEscrow, buildEscrow, canReceive, acceptEscrow,

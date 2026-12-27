@@ -93,6 +93,7 @@
       quests: S.quests ? Object.assign({}, S.quests) : {},
       achievements: S.ach ? Object.assign({}, S.ach) : {},
       unlockedAcc: Array.isArray(S.unlockedAcc) ? S.unlockedAcc.slice() : [],
+      unlockedSets: S.unlockedSets ? Object.assign({}, S.unlockedSets) : {},
       stats,
       owned: S.owned ? { rods: Object.assign({}, S.owned.rods || {}), bags: Object.assign({}, S.owned.bags || {}), clothes: Object.assign({}, S.owned.clothes || {}) } : undefined,
     };
@@ -117,8 +118,9 @@
     S.quests = Object.assign({}, save.quests || {});
     S.ach = Object.assign({}, save.achievements || {});
     S.unlockedAcc = (save.unlockedAcc || []).slice();
-    S.counters = Object.assign({ byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0 } }, S.counters || {}, save.stats || {});
-    S.counters.byGrade = Object.assign({ common: 0, uncommon: 0, rare: 0, legend: 0 }, (save.stats && save.stats.byGrade) || S.counters.byGrade);
+    S.unlockedSets = Object.assign({}, save.unlockedSets || {});
+    S.counters = Object.assign({ byGrade: { common: 0, uncommon: 0, rare: 0, legend: 0, mythic: 0 } }, S.counters || {}, save.stats || {});
+    S.counters.byGrade = Object.assign({ common: 0, uncommon: 0, rare: 0, legend: 0, mythic: 0 }, (save.stats && save.stats.byGrade) || S.counters.byGrade);
     if (save.owned) {
       S.owned = Object.assign({}, S.owned || {});
       S.owned.rods = Object.assign({}, S.owned.rods || {}, save.owned.rods || {});
