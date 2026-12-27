@@ -6638,6 +6638,10 @@ function chPartIconSrc(L, key) {
   const g = L.gender === 'f' ? 'f' : 'm';
   const o = L.outfit || 'base';
   if (key === 'hat') {
+    if (o !== 'base' && typeof chV7Key === 'function') {
+      const fk = chV7Key(g, 0, L);
+      if (SRC.img[fk]) return { img: SRC.img[fk], sil: false };
+    }
     const hk = 'hat_' + g + '_' + (L.hat || 'straw') + '0';
     return { img: SRC.img[hk] || SRC.img['hat_' + g + '_straw0'] || '', sil: !L.hat };
   }
@@ -6700,7 +6704,18 @@ function invEquipDefs() {
   const I = META.inv;
   const L = normalizeLook(S.look);
   const hat = chHatOf(L.hat);
+  const o = L.outfit || 'base';
+  const setList = (typeof chV7SetList === 'function') ? chV7SetList(L.gender === 'f' ? 'f' : 'm') : [];
+  const setMeta = (o !== 'base') ? setList.find((x) => x.id === o) : null;
   const mk = (k, label, rect, name, on) => { const p = chPartIconSrc(L, k); return { k, label, rect, name, on, img: p.img, sil: p.sil }; };
+  if (setMeta) {
+    return [
+      mk('hat', '모자', I.equip[0], setMeta.name, true),
+      mk('top', '상의', I.equip[1], setMeta.name, true),
+      mk('bottom', '하의', I.equip[2], '코디 세트', true),
+      mk('shoes', '신발', I.equip[3], setMeta.name, true),
+    ];
+  }
   return [
     mk('hat', '모자', I.equip[0], hat.id ? hat.short : '모자', !!hat.id),
     mk('top', '상의', I.equip[1], chOutfitPart(L, 'top'), true),
