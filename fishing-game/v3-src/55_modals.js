@@ -359,7 +359,7 @@ function escHTML(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;
 function dexHTML() {
   const found = Object.keys(S.dex).length;
   const islFound = [0, 1, 2, 3].map((ii) => FISH.filter((f, i) => (f.is || 0) === ii && S.dex[i]).length);
-  let h = '<div class="dex-head"><span class="dex-title">낚시 도감</span><span class="dex-count">도감 ' + found + ' / ' + TOTAL_DEX + '</span><span class="dex-total">4개 섬 · 104어종</span></div>';
+  let h = '<div class="dex-head"><span class="dex-title">낚시 도감</span><span class="dex-count">도감 ' + found + ' / ' + TOTAL_DEX + '</span><span class="dex-total">4개 섬 · ' + FISH.length + '어종</span></div>';
   h += '<div class="dex-filter">';
   h += '<button type="button" class="dex-fbtn' + (DEX_FILTER === 'all' ? ' on' : '') + '" data-df="all">전체 ' + found + '/' + TOTAL_DEX + '</button>';
   for (const ii of [0, 1, 2, 3]) {
@@ -418,15 +418,20 @@ function achHTML() {
   let h = '<div class="dex-head"><span class="dex-title">업적</span><span class="dex-count">달성 ' + got + ' / ' + ACHS.length + '</span><span class="dex-total">보상: 의상 · 코인</span></div>';
   h += '<div class="ach-list">';
   for (const a of ACHS) {
-    const p = clamp(Math.min(achProgress(a.id), a.goal) / a.goal, 0, 1) * 100;
-    const acc = ACCS[a.reward]; const done = !!S.ach[a.id];
-    const eq = S.equip[acc.slot] === acc.id;
+    const curP = Math.min(achProgress(a.id), a.goal);
+    const p = clamp(curP / a.goal, 0, 1) * 100;
+    const done = !!S.ach[a.id];
+    let rwName = '코인 보상', rwDesc = '';
+    if (a.id === 'chest5') { rwName = '해적 의상 세트'; rwDesc = '캐릭터 성별 귀속'; }
+    else if (a.id === 'dex100') { rwName = '아이돌 의상 세트'; rwDesc = '캐릭터 성별 귀속'; }
+    else if (a.coin) { rwName = fmtN(a.coin) + 'G'; rwDesc = '달성 시 즉시 지급'; }
+    else { rwName = '명예 배지'; rwDesc = '달성 보상'; }
     h += '<div class="ach-row' + (done ? ' done' : '') + '">' +
       '<div class="ach-icon">' + (done ? '🏅' : '🔒') + '</div>' +
       '<div class="ach-main"><div class="ach-name">' + a.name + ' <small>' + a.desc + '</small></div>' +
-      '<div class="ach-prog"><span class="q-bar"><i style="width:' + p.toFixed(0) + '%"></i></span><span class="q-num">' + Math.min(achProgress(a.id), a.goal) + ' / ' + a.goal + '</span></div></div>' +
-      '<div class="ach-reward"><span class="ach-acc">' + acc.name + '</span><small>' + acc.desc + '</small></div>' +
-      (done ? '<div class="q-state ach-got">보유 · 옷장에서 장착</div>' : '<div class="q-state wait">진행 중</div>') +
+      '<div class="ach-prog"><span class="q-bar"><i style="width:' + p.toFixed(0) + '%"></i></span><span class="q-num">' + curP + ' / ' + a.goal + '</span></div></div>' +
+      '<div class="ach-reward"><span class="ach-acc">' + rwName + '</span><small>' + rwDesc + '</small></div>' +
+      (done ? '<div class="q-state ach-got">달성 완료</div>' : '<div class="q-state wait">진행 중</div>') +
       '</div>';
   }
   h += '</div>';

@@ -17,12 +17,13 @@ const FORCE_TOUCH = QS.has('touch');
 const fmtN = (n) => Math.round(n).toLocaleString('ko-KR');
 
 /* ---------------- 등급 ---------------- */
-const GRADE_KEYS = ['common', 'uncommon', 'rare', 'legend'];
+const GRADE_KEYS = ['common', 'uncommon', 'rare', 'legend', 'mythic'];
 const GRADES = {
   common: { key: 'common', name: '일반', diff: '쉬움', col: '#ffffff', css: '#ffffff' },
   uncommon: { key: 'uncommon', name: '희귀', diff: '중간', col: '#5fd4ff', css: '#7ce0ff' },
   rare: { key: 'rare', name: '레어', diff: '중상', col: '#b37dff', css: '#c49bff' },
   legend: { key: 'legend', name: '전설', diff: '어려움', col: '#ffe047', css: '#ffe047' },
+  mythic: { key: 'mythic', name: '신화', diff: '극악', col: '#ff4d88', css: '#ff6699' },
 };
 
 /* ---------------- 미끼 4종 (등급 확률 합 100%) ---------------- */
