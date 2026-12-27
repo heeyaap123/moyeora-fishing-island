@@ -7680,9 +7680,26 @@ function startMultiSession(welcome, n) {
   }
   // 서버 세이브에 진행 기록이 있으면 튜토리얼은 건너뜀 (새 계정은 박씨 할아버지 튜토리얼부터)
   if (S.equip.rod || (S.counters && S.counters.caught > 0)) S.tut = { step: 4, done: true };
+  // v1.2.5: 히든 퀘스트·업적 완료 기록이 있으면 성별 귀속 보상 의상 자동 재지급
+  const regranted = [];
+  if (typeof chV7Unlock === 'function' && typeof chV7IsOwned === 'function') {
+    const g = (S.look && S.look.gender === 'f') ? 'f' : 'm';
+    const tryGrant = (id, label) => {
+      if (!chV7IsOwned(g, id)) { chV7Unlock(g, id); regranted.push(label); }
+    };
+    if (S.quests && ['spirit', 'lagoon', 'fogbell', 'deep'].some((q) => S.quests[q] === 'done')) {
+      tryGrant(g === 'f' ? 'shrine' : 'guardian', g === 'f' ? '달빛 무녀' : '달빛 호위무사');
+    }
+    if (S.ach && S.ach.chest5) tryGrant('pirate', g === 'f' ? '붉은 산호 해적선장' : '황금 닻 해적선장');
+    if (S.ach && S.ach.dex100) tryGrant('idol', g === 'f' ? '스타라이트 아이돌' : '스타라이트 센터');
+  }
   ensureQuests();
   R.modal = null; $('#modal-root').innerHTML = '';
   enterGame(!!you.fresh);
+  if (regranted.length) {
+    toast('보상 의상 자동 복구: ' + regranted.join(', ') + ' (내 옷장에서 착용)', 'legend');
+    queueSave();
+  }
   if (welcome.tournament) n.tournament = welcome.tournament;
   (n.others || new Map()).forEach(normalizeOther);
   R.netMoveSig = '';

@@ -318,8 +318,32 @@ function sanitizeSave(raw, prev) {
   if (r.achievements !== undefined || r.ach !== undefined) out.achievements = sanitizeAchievements(r.achievements !== undefined ? r.achievements : r.ach);
   if (r.stats !== undefined || r.counters !== undefined) out.stats = sanitizeStats(r.stats !== undefined ? r.stats : r.counters, prev.stats);
   if (r.owned !== undefined) out.owned = sanitizeOwned(r.owned, prev.owned);
+  // v1.2.5: 히든 퀘스트·업적 완료 기록이 있는 계정은 성별 귀속 보상 의상 자동 재지급
+  regrantRewardSets(out);
   out.updatedAt = Date.now();
   return out;
+}
+
+const HIDDEN_REWARD_QUESTS = ['spirit', 'lagoon', 'fogbell', 'deep'];
+const ACH_REWARD_SETS = { chest5: 'pirate', dex100: 'idol' };
+function regrantRewardSets(save) {
+  if (!save) return false;
+  if (!save.unlockedSets || typeof save.unlockedSets !== 'object') save.unlockedSets = {};
+  const g = (save.look && save.look.gender === 'f') ? 'f' : 'm';
+  let added = false;
+  const grant = (id) => {
+    const key = g + ':' + id;
+    if (!save.unlockedSets[key]) { save.unlockedSets[key] = true; added = true; }
+  };
+  if (save.quests && HIDDEN_REWARD_QUESTS.some((q) => save.quests[q] === 'done')) {
+    grant(g === 'f' ? 'shrine' : 'guardian');
+  }
+  if (save.achievements) {
+    for (const [achId, setId] of Object.entries(ACH_REWARD_SETS)) {
+      if (save.achievements[achId]) grant(setId);
+    }
+  }
+  return added;
 }
 
 /* ---------------- 보유 현황 스냅샷 (거래 후 클라이언트 동기화용) ---------------- */
@@ -455,7 +479,7 @@ function acceptEscrow(save, incoming) {
 module.exports = {
   LIMITS, DIRS, QUEST_STATES, DEFAULT_LOOK,
   toNum, toInt, clamp, round2, newUid,
-  normNick, sanitizeLook, sanitizeItem, enrichItem, sanitizeBaitStock, sanitizeUnlockedSets,
+  normNick, sanitizeLook, sanitizeItem, enrichItem, sanitizeBaitStock, sanitizeUnlockedSets, regrantRewardSets,
   makeNewSave, sanitizeSave, defaultStats, defaultOwned, defaultQuests,
   snapshotHoldings, emptyEscrow, escrowIsEmpty, escrowValue, enrichEscrow,
   firstFreeSlot, freeSlots, releaseEscrow, buildEscrow, canReceive, acceptEscrow,
