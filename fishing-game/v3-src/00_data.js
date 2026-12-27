@@ -370,7 +370,7 @@ FISH.forEach((f) => { if (f.is == null) f.is = 0; });
 FISH_NEW.forEach((f) => FISH.push(f));
 const FISH_BY_NAME = {};
 FISH.forEach((f, i) => { f.id = i; FISH_BY_NAME[f.n] = f; });
-const TOTAL_DEX = 265; // 4개 섬 전체 목표 (섬마다 26종 × 4 = 104종)
+const TOTAL_DEX = 265; // 4개 섬 전체 목표 (총 265어종)
 
 /* ---------------- 4개 섬 (v6) ---------------- */
 const ISLANDS = [

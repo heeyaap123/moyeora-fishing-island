@@ -63,7 +63,7 @@
   };
 
   window.tickAutoEvents = function (dt) {
-    if (!window.S || !window.R || R.screen !== 'play') return;
+    if (typeof S === 'undefined' || !S || typeof R === 'undefined' || !R || R.screen !== 'game') return;
     // 1) 솔로 자동 3분 낚시 대회 (멀티 서버 대회 중이면 서버 대회 우선)
     const multiRunning = (typeof net !== 'undefined' && net && net.tournament && net.tournament.status === 'running');
     const badge = ensureAutoBadge();
@@ -116,7 +116,7 @@
   };
 
   window.drawAutoWeatherEvents = function (g, R) {
-    if (!window.S) return;
+    if (typeof S === 'undefined' || !S) return;
     // 비: 개구리떼 그리기 (도트 개구리)
     if (FROGS.length) {
       for (const f of FROGS) {
@@ -136,8 +136,8 @@
       }
     }
     // 안개: 찌 주변 흐림 구름(소리·물결 알림 중심 플레이)
-    if (S.weather === 'fog' && R.fishing && R.fishing.bobber) {
-      const b = R.fishing.bobber;
+    if (S.weather === 'fog' && R.fish && R.fish.bob) {
+      const b = R.fish.bob;
       g.save();
       const grad = g.createRadialGradient(b.x, b.y, 4, b.x, b.y, 38);
       grad.addColorStop(0, 'rgba(215,228,236,0.78)');

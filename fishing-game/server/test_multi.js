@@ -119,7 +119,7 @@ async function main() {
       assert.strictEqual(h.status, 200);
       assert.strictEqual(h.json.ok, true);
       assert.strictEqual(h.json.maxPlayers, 16);
-      assert.strictEqual(h.json.fishCount, 104);
+      assert.strictEqual(h.json.fishCount, 265);
       assert.strictEqual(h.json.players.online, 0);
       assert.deepStrictEqual(h.json.islands.map((i) => i.name), ['산호초 섬', '열대 바다 섬', '안개 낀 바위섬', '신비로운 호수 섬']);
       return `ws=${info.url} · islands=${h.json.islands.length} · fish=${h.json.fishCount} · maxPlayers=${h.json.maxPlayers}`;

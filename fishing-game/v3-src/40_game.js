@@ -1047,12 +1047,12 @@ function openChestAt(fl) {
     addTrash(n);
     toast('보물 상자 (28%): 쓰레기 ×' + n + '… 재활용 기계에 넣어 토큰으로 바꾸자', 'info');
   } else if (r < 0.91) {
-    if (Math.random() < 0.65) { addBait('pro', 2); toast('보물 상자 (13%): 고급 미끼 ×2!', 'good'); }
+    if (Math.random() < 0.65) { addBait('high', 2); toast('보물 상자 (13%): 고급 미끼 ×2!', 'good'); }
     else { addBait('golden', 1); toast('보물 상자 (13%): 희귀 황금 미끼 ×1!!', 'legend'); }
-  } else if (r < 0.9799) {
+  } else if (r < 0.9499) {
     const amt = randInt(400, 900);
     S.coins += amt; S.counters.earned += amt;
-    toast('보물 상자 (7%): 대량 금화 +' + amt + 'G!!', 'good');
+    toast('보물 상자 (4%): 대량 금화 +' + amt + 'G!!', 'good');
   } else if (r < 0.9999) {
     // 5%: 플레이어 성별에 맞는 보물상자 전용 히든 코디 세트 풀!
     const g = (S.look && S.look.gender === 'f') ? 'f' : 'm';

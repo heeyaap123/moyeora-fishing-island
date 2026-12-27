@@ -221,13 +221,23 @@ function invBagMobileHTML() {
 }
 /* ---- 장비 칸 정의 (읽기 전용 표시 — 실제 파츠 도트 이미지) ---- */
 let INV_PICK = null;
-/* 가방 장비 칸용 파츠 도트: 모자 패치 / 의상 세트의 상의·하의·신발 부위 크롭 (base 는 회색 실루엣) */
+/* 가방 장비 칸용 파츠 도트: 모자 패치 / 의상 세트의 상의·하의·신발 부위 크롭 (v7~v9 40종은 실제 세트 front 이미지 fallback) */
 function chPartIconSrc(L, key) {
   const g = L.gender === 'f' ? 'f' : 'm';
   const o = L.outfit || 'base';
-  if (key === 'hat') return { img: SRC.img['hat_' + g + '_' + (L.hat || 'straw') + '0'], sil: !L.hat };
-  if (o === 'base') return { img: SRC.img['part_' + key + '_' + g + '_tee'], sil: true };
-  return { img: SRC.img['part_' + key + '_' + g + '_' + o], sil: false };
+  if (key === 'hat') {
+    const hk = 'hat_' + g + '_' + (L.hat || 'straw') + '0';
+    return { img: SRC.img[hk] || SRC.img['hat_' + g + '_straw0'] || '', sil: !L.hat };
+  }
+  if (o === 'base') {
+    const pk = 'part_' + key + '_' + g + '_tee';
+    return { img: SRC.img[pk] || SRC.img['v7_' + g + '_base_front'] || '', sil: true };
+  }
+  const pk = 'part_' + key + '_' + g + '_' + o;
+  if (SRC.img[pk]) return { img: SRC.img[pk], sil: false };
+  const sk = (typeof chV7Key === 'function') ? chV7Key(g, 0, L) : ('v7_' + g + '_' + o + '_front');
+  if (SRC.img[sk]) return { img: SRC.img[sk], sil: false };
+  return { img: SRC.img['part_' + key + '_' + g + '_tee'] || '', sil: true };
 }
 /* 악세사리 픽셀아트 아이콘 (가방 칸 표시용 — 25_char 의 펜던트·팔찌 스프라이트를 확대 렌더) */
 const _ACC_ICONS = {};
@@ -288,7 +298,7 @@ function invEquipDefs() {
 }
 function bagEquipToast() {
   AudioSys.sfx('deny');
-  toast('옷·모자·악세사리 변경은 꼬까 옷장에서 할 수 있어요!', 'info');
+  toast('의상 변경은 꼬까 옷장에서 할 수 있어요!', 'info');
 }
 function invPickOptions(k) {
   const L = normalizeLook(S.look);
@@ -478,7 +488,7 @@ function bindInvMobileEvents() {
   const nx = $('#inv-next'); if (nx) nx.onclick = () => { INV_PAGE++; renderBagModal(); };
 }
 function accEmptyToast(slot) {
-  return slot === 'bracelet' ? '아직 획득한 팔찌가 없어요 (업적 달성 시 획득)' : '아직 획득한 목걸이가 없어요 (업적 달성 시 획득)';
+  return '의상 세트는 꼬까 옷장에서 착용할 수 있어요';
 }
 /* 잠금 해제(unlockedAcc)된 악세사리만 장착 가능 — 못 얻은 팔찌/목걸이는 절대 장착되지 않음 */
 function toggleEquipAcc(id) {

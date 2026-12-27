@@ -16,7 +16,7 @@ const D = require('./fish-data');
 const LIMITS = {
   gold: 9_999_999,
   bait: 999,
-  items: 32,
+  items: 37,
   cm: 3000,
   kg: 3000,
   price: 50_000,
@@ -318,6 +318,16 @@ function sanitizeSave(raw, prev) {
   if (r.achievements !== undefined || r.ach !== undefined) out.achievements = sanitizeAchievements(r.achievements !== undefined ? r.achievements : r.ach);
   if (r.stats !== undefined || r.counters !== undefined) out.stats = sanitizeStats(r.stats !== undefined ? r.stats : r.counters, prev.stats);
   if (r.owned !== undefined) out.owned = sanitizeOwned(r.owned, prev.owned);
+  // v1.2.6: owned.bags 에 더 큰 가방 보유 기록이 있으면 bagCap 자동 복구 (구버전 불일치로 5칸 축소된 계정 방지)
+  if (out.owned && out.owned.bags) {
+    let maxBag = out.bagCap || 5;
+    for (const tier of D.BAG_TIERS) if (out.owned.bags[tier] && tier > maxBag) maxBag = tier;
+    if (maxBag > out.bagCap) {
+      out.bagCap = maxBag;
+      if (!Array.isArray(out.items)) out.items = new Array(out.bagCap).fill(null);
+      while (out.items.length < out.bagCap) out.items.push(null);
+    }
+  }
   // v1.2.5: 히든 퀘스트·업적 완료 기록이 있는 계정은 성별 귀속 보상 의상 자동 재지급
   regrantRewardSets(out);
   out.updatedAt = Date.now();
