@@ -6536,7 +6536,7 @@ function renderBagModal() {
     const fb = $('#inv-btn-friend'); if (fb) fb.onclick = () => { AudioSys.sfx('click'); ONLINE_TAB.cur = 'players'; openModal('online'); };
     const sb = $('#inv-btn-set'); if (sb) sb.onclick = () => { AudioSys.sfx('click'); openModal('settings'); };
     $('#inv-backdrop').onclick = (e) => backdropClose(e, 'inv-backdrop');
-    $$('.invm-tab', root).forEach((b) => { b.onclick = () => { INV_TAB = b.dataset.tab; INV_PAGE = 0; INV_PICK = null; renderBagModal(); }; });
+    $$('.invm-tab', root).forEach((b) => { if (!b.dataset.tab) return; b.onclick = () => { INV_TAB = b.dataset.tab; INV_PAGE = 0; INV_PICK = null; renderBagModal(); }; });
     bindInvMobileEvents();
   }
   // 가방 장비 칸(모자·상의·하의·신발·팔찌·목걸이)은 읽기 전용 표시 — 옷·모자·악세사리 변경은 꼬까 옷장에서만!
